@@ -3,6 +3,7 @@ import { Criteria } from './query.request';
 import {
   DateTimeFormatter,
   LocalDate,
+  LocalDateTime,
   ZonedDateTime,
   ZoneId,
 } from '@js-joda/core';
@@ -48,11 +49,18 @@ export const convertStringToAttributeType = (
           .atZone(ZoneId.of('Pacific/Auckland'));
         result = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(result);
         break;
-      case AttributeType.DateTime:
-        result = ZonedDateTime.parse(value).toLocalDateTime()
-          .atZone(ZoneId.of('Pacific/Auckland'));
-        result = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(result);
+      case AttributeType.DateTime: {
+        const nzZone = ZoneId.of('Pacific/Auckland');
+        let zoned: ZonedDateTime;
+        try {
+          zoned = ZonedDateTime.parse(value).withZoneSameInstant(nzZone);
+        } catch {
+          const normalized = value.trim().replace(' ', 'T');
+          zoned = LocalDateTime.parse(normalized).atZone(nzZone);
+        }
+        result = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(zoned);
         break;
+      }
       default:
         // keep calm and use value as it is
         result = value;
@@ -99,11 +107,6 @@ export const getCriteriaValue = (criteria: Criteria): any => {
     // Now we want to update the dateTimeValue of the incoming criteria to the end of the day
     const endOfDay = dateTimeValue.withHour(23).withMinute(59).withSecond(59);
     value = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(endOfDay);
-  }
-
-  if (criteria.value && criteria.attributeType === AttributeType.DateTime) {
-    const dateTimeValue = ZonedDateTime.parse(criteria.value);
-    value = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(dateTimeValue);
   }
 
   return value;
