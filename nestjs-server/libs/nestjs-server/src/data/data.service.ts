@@ -21,6 +21,10 @@ import { QueryTypes, Transaction, Utils } from 'sequelize';
 import {MediaRepositoryService} from "../media/media-repository.service";
 import {DiscriminatorService} from "./discriminator.service";
 import {ValidationService} from "./validation.service";
+import { LocalDate, LocalDateTime, ZoneId } from '@js-joda/core';
+import '@js-joda/timezone';
+
+const NZ_ZONE = ZoneId.of('Pacific/Auckland');
 
 @Injectable()
 export class DataService {
@@ -273,6 +277,42 @@ export class DataService {
     }
   }
 
+  normalizeDateTimeAttributes(entityData: any, metaEntity: MetaEntity) {
+    if (!entityData || !metaEntity?.attributes) {
+      return;
+    }
+    for (const attr of metaEntity.attributes) {
+      if (attr.type !== AttributeType.DateTime) {
+        continue;
+      }
+      const raw = entityData[attr.name];
+      if (typeof raw !== 'string') {
+        continue;
+      }
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        continue;
+      }
+      try {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+          entityData[attr.name] = LocalDate.parse(trimmed)
+            .atStartOfDay(NZ_ZONE)
+            .toInstant()
+            .toString();
+        } else if (
+          /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed)
+        ) {
+          entityData[attr.name] = LocalDateTime.parse(trimmed.replace(' ', 'T'))
+            .atZone(NZ_ZONE)
+            .toInstant()
+            .toString();
+        }
+      } catch {
+        // leave unparseable strings untouched for downstream validation/Sequelize
+      }
+    }
+  }
+
   async saveValidatedEntity(
     entity: Entity,
     metaEntity: MetaEntity,
@@ -296,6 +336,7 @@ export class DataService {
 
     // Extract plain data in case 'entity' is a Sequelize Model instance
     const entityData = typeof (entity as any).toJSON === 'function' ? (entity as any).toJSON() : entity;
+    this.normalizeDateTimeAttributes(entityData, metaEntity);
 
     let action;
     if (!entityModel) {
@@ -548,6 +589,7 @@ export class DataService {
         if (childEntityData !== childEntity) {
           this.syncManyToOneAttributes(childEntityData, metaEntity);
         }
+        this.normalizeDateTimeAttributes(childEntityData, metaEntity);
 
         if (parentEntity.id && parentFkName) {
           if (!childEntityData[parentFkName]) {

@@ -4,6 +4,7 @@ import {NgbDate, NgbInputDatepicker} from '@ng-bootstrap/ng-bootstrap';
 import {NgxPerfectStackConfig, STACK_CONFIG} from '../../../../../ngx-perfect-stack-config';
 import {
   DateTimeFormatter,
+  Instant,
   LocalDate,
   ZonedDateTime,
   ZoneId
@@ -111,12 +112,31 @@ export class DatePickerControlComponent implements OnInit, OnDestroy, ControlVal
     console.log(`@@@-D ${this.attribute?.name} writeValue() "${value}"`)
     this.internalFormModel = value;
 
-    if(value) {
-      if(value.length > 10) {
+    const nzZone = ZoneId.of('Pacific/Auckland');
+    const controlFormat = DateTimeFormatter.ofPattern('yyyy-MM-dd');
+
+    if (value instanceof Date) {
+      this.dateModel = Number.isNaN(value.getTime())
+        ? null
+        : controlFormat.format(Instant.ofEpochMilli(value.getTime()).atZone(nzZone));
+      return;
+    }
+
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (!trimmed) {
+        this.dateModel = null;
+        return;
+      }
+      if (trimmed.length > 10) {
         try {
-          let zonedDateTime = ZonedDateTime.parse(value);
-          zonedDateTime = zonedDateTime.withZoneSameInstant(ZoneId.of('Pacific/Auckland'));
-          const controlFormat = DateTimeFormatter.ofPattern('yyyy-MM-dd');
+          let iso = trimmed.replace(' ', 'T');
+          if (!/(Z|[+-]\d{2}(?::?\d{2})?|\[.+\])$/.test(iso)) {
+            iso += 'Z';
+          } else {
+            iso = iso.replace(/([T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([+-]\d{2})$/, '$1$2:00');
+          }
+          const zonedDateTime = ZonedDateTime.parse(iso).withZoneSameInstant(nzZone);
           this.dateModel = controlFormat.format(zonedDateTime);
           console.log(`dateModel = ${this.dateModel}`);
         }
@@ -125,8 +145,7 @@ export class DatePickerControlComponent implements OnInit, OnDestroy, ControlVal
         }
       }
       else {
-        // TODO: we need to migrate all of the date values in the database??
-        this.dateModel = value;
+        this.dateModel = trimmed;
       }
     }
     else {

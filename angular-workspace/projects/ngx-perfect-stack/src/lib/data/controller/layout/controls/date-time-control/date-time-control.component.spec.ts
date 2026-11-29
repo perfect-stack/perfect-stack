@@ -338,14 +338,15 @@ describe('DateTimeControlComponent', () => {
     expect(timeControl).toBeTruthy();
     expect(removeBtn).toBeTruthy();
 
-    // Now clicking remove button should hide time control and strip time
+    // Now clicking remove button should hide time control and strip time while preserving Pacific/Auckland calendar date
+    // (14:30 UTC = 03:30 NZDT on 2026-11-04)
     control.setValue('2026-11-03T14:30:00Z');
     removeBtn.click();
     fixture.detectChanges();
 
     expect(element.querySelector('lib-time-control')).toBeFalsy();
     expect(element.querySelector('[data-testid="btn-add-time-appointment_time"]')).toBeTruthy();
-    expect(control.value).toBe('2026-11-03');
+    expect(control.value).toBe('2026-11-04');
   });
 
   it('should show time control immediately in OptionalTime mode if initial value has time', () => {
@@ -413,4 +414,97 @@ describe('DateTimeControlComponent', () => {
     expect(element.querySelector('lib-time-control')).toBeFalsy();
     expect(element.querySelector('[data-testid="btn-add-time-appointment_time"]')).toBeTruthy();
   });
+
+  it('should convert UTC ISO timestamps crossing midnight into Pacific/Auckland date in DatePicker view mode', () => {
+    const formGroup = new FormGroup({
+      start_datetime: new FormControl('2026-09-30T11:00:00.000Z'),
+      end_datetime: new FormControl('2026-10-31T11:00:00.000Z'),
+    });
+
+    component.mode = 'view';
+    component.formGroup = formGroup;
+    component.name = 'start_datetime';
+    component.cell = {
+      component: 'DatePicker',
+      attributeName: 'start_datetime',
+      attribute: {
+        type: AttributeType.DateTime,
+        name: 'start_datetime',
+      },
+    } as CellAttribute;
+
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(component.dateTimeValue).toBe('01-Oct-2026');
+
+    component.name = 'end_datetime';
+    component.cell = {
+      component: 'DatePicker',
+      attributeName: 'end_datetime',
+      attribute: {
+        type: AttributeType.DateTime,
+        name: 'end_datetime',
+      },
+    } as CellAttribute;
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(component.dateTimeValue).toBe('01-Nov-2026');
+  });
+
+  it('should convert Date object to Pacific/Auckland date in DatePicker view mode', () => {
+    const formGroup = new FormGroup({
+      start_datetime: new FormControl(new Date('2026-09-30T11:00:00.000Z')),
+    });
+
+    component.mode = 'view';
+    component.formGroup = formGroup;
+    component.name = 'start_datetime';
+    component.cell = {
+      component: 'DatePicker',
+      attributeName: 'start_datetime',
+      attribute: {
+        type: AttributeType.DateTime,
+        name: 'start_datetime',
+      },
+    } as CellAttribute;
+
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(component.dateTimeValue).toBe('01-Oct-2026');
+  });
+
+  it('should preserve Pacific/Auckland calendar day when deactivateTime strips time across UTC midnight', () => {
+    const control = new FormControl('2026-09-30T11:00:00.000Z');
+    const formGroup = new FormGroup({
+      appointment_time: control,
+    });
+
+    component.mode = 'edit';
+    component.formGroup = formGroup;
+    component.name = 'appointment_time';
+    component.cell = {
+      attributeName: 'appointment_time',
+      componentData: {
+        precision: DateTimePrecision.OptionalTime,
+      },
+      attribute: {
+        type: AttributeType.DateTime,
+        name: 'appointment_time',
+      },
+    } as any;
+
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    const removeBtn = fixture.nativeElement.querySelector(
+      '[data-testid="btn-remove-time-appointment_time"]',
+    ) as HTMLButtonElement;
+    expect(removeBtn).toBeTruthy();
+
+    removeBtn.click();
+    fixture.detectChanges();
+
+    expect(control.value).toBe('2026-10-01');
+  });
 });
+

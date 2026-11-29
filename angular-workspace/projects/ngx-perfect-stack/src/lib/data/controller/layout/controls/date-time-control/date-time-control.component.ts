@@ -1,6 +1,6 @@
 import {ChangeDetectorRef, Component, Inject, Input, OnChanges, OnDestroy, OnInit, SimpleChanges} from '@angular/core';
 import {AbstractControl, UntypedFormControl, UntypedFormGroup, ValidationErrors, ValidatorFn} from '@angular/forms';
-import {DateTimeFormatter, LocalDate, ZonedDateTime, ZoneId} from '@js-joda/core';
+import {DateTimeFormatter, Instant, LocalDate, ZonedDateTime, ZoneId} from '@js-joda/core';
 import {Subscription} from 'rxjs';
 import {NgxPerfectStackConfig, STACK_CONFIG} from '../../../../../ngx-perfect-stack-config';
 
@@ -160,17 +160,63 @@ export class DateTimeControlComponent implements OnInit, OnChanges, OnDestroy {
     this.isTimeActive = false;
     const formControl = this.formGroup?.controls[this.name];
     if (formControl) {
-      const val = formControl.value;
-      if (val instanceof Date) {
-        formControl.setValue(val.toISOString().substring(0, 10));
-      } else if (typeof val === 'string' && val.length >= 10 && val.includes('-')) {
-        formControl.setValue(val.substring(0, 10));
-      } else {
-        formControl.setValue('');
-      }
+      const localDate = this.toAucklandLocalDate(formControl.value);
+      formControl.setValue(localDate ? localDate.format(DateTimeFormatter.ISO_LOCAL_DATE) : '');
     }
     this.updateValue();
     this.cdr.markForCheck();
+  }
+
+  private parseToAucklandZonedDateTime(value: unknown, zoneId: ZoneId): ZonedDateTime | null {
+    if (value === null || value === undefined || value === '') {
+      return null;
+    }
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime())
+        ? null
+        : Instant.ofEpochMilli(value.getTime()).atZone(zoneId);
+    }
+    if (typeof value !== 'string') {
+      return null;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      try {
+        return LocalDate.parse(trimmed).atStartOfDay(zoneId);
+      } catch {
+        return null;
+      }
+    }
+    try {
+      let iso = trimmed.replace(' ', 'T');
+      const hasZone =
+        iso.endsWith('Z') ||
+        /[+-]\d{2}(?::?\d{2})?$/.test(iso) ||
+        /\[.+\]$/.test(iso);
+      if (hasZone) {
+        iso = iso.replace(/([T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([+-]\d{2})$/, '$1$2:00');
+      } else {
+        iso += 'Z';
+      }
+      return ZonedDateTime.parse(iso).withZoneSameInstant(zoneId);
+    } catch {
+      return null;
+    }
+  }
+
+  private toAucklandLocalDate(value: unknown): LocalDate | null {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+      try {
+        return LocalDate.parse(value.trim());
+      } catch {
+        return null;
+      }
+    }
+    const zdt = this.parseToAucklandZonedDateTime(value, ZoneId.of('Pacific/Auckland'));
+    return zdt ? zdt.toLocalDate() : null;
   }
 
   setupValueSubscription(): void {
@@ -204,46 +250,19 @@ export class DateTimeControlComponent implements OnInit, OnChanges, OnDestroy {
       const formControl = this.formGroup.controls[this.name];
       const databaseValue = formControl?.value;
       if(databaseValue) {
-        const hasTime = typeof databaseValue === 'string' && (databaseValue.includes('T') || databaseValue.includes(':'));
+        const hasTime =
+          databaseValue instanceof Date ||
+          (typeof databaseValue === 'string' && (databaseValue.includes('T') || databaseValue.includes(':')));
         const formatAsDateOnly = this.isDateOnly || (!hasTime && typeof databaseValue === 'string' && databaseValue.length <= 10);
 
         if (formatAsDateOnly) {
           const dateFormatter = DateTimeFormatter.ofPattern(this.stackConfig.dateFormat).withLocale(Locale.US);
-          try {
-            const dateStr = typeof databaseValue === 'string' ? databaseValue.substring(0, 10) : databaseValue;
-            const localDate = LocalDate.parse(dateStr);
-            this.dateTimeValue = dateFormatter.format(localDate);
-          } catch (e) {
-            try {
-              const zoneId = ZoneId.of('Pacific/Auckland');
-              const zdt = ZonedDateTime.parse(databaseValue).withZoneSameInstant(zoneId);
-              this.dateTimeValue = dateFormatter.format(zdt);
-            } catch (e2) {
-              this.dateTimeValue = String(databaseValue);
-            }
-          }
+          const localDate = this.toAucklandLocalDate(databaseValue);
+          this.dateTimeValue = localDate ? dateFormatter.format(localDate) : String(databaseValue);
         } else {
           const dateTimeFormatter = DateTimeFormatter.ofPattern(this.stackConfig.dateTimeFormat).withLocale(Locale.US);
-          const zoneId = ZoneId.of('Pacific/Auckland');
-          let zonedDateTime: ZonedDateTime;
-          try {
-            if (typeof databaseValue === 'string') {
-              if (databaseValue.includes('+') || databaseValue.endsWith('Z') || (databaseValue.includes('-') && databaseValue.lastIndexOf('-') > 10)) {
-                zonedDateTime = ZonedDateTime.parse(databaseValue).withZoneSameInstant(zoneId);
-              } else {
-                const normalized = databaseValue.replace(' ', 'T') + 'Z';
-                zonedDateTime = ZonedDateTime.parse(normalized).withZoneSameInstant(zoneId);
-              }
-            } else if (databaseValue instanceof Date) {
-              zonedDateTime = ZonedDateTime.parse(databaseValue.toISOString()).withZoneSameInstant(zoneId);
-            } else {
-              zonedDateTime = ZonedDateTime.parse(databaseValue).withZoneSameInstant(zoneId);
-            }
-
-            this.dateTimeValue = dateTimeFormatter.format(zonedDateTime);
-          } catch (e) {
-            this.dateTimeValue = String(databaseValue);
-          }
+          const zonedDateTime = this.parseToAucklandZonedDateTime(databaseValue, ZoneId.of('Pacific/Auckland'));
+          this.dateTimeValue = zonedDateTime ? dateTimeFormatter.format(zonedDateTime) : String(databaseValue);
         }
       } else {
         this.dateTimeValue = '';
