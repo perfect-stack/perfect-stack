@@ -15,6 +15,14 @@ export class Criteria {
   value: string;
 }
 
+export class OrderByItem {
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  dir: string;
+}
+
 export class QueryRequest {
   @ApiProperty()
   metaEntityName: string;
@@ -30,6 +38,9 @@ export class QueryRequest {
 
   @ApiProperty()
   orderByDir: string;
+
+  @ApiProperty({ required: false, type: [OrderByItem] })
+  orderByList?: OrderByItem[];
 
   @ApiProperty({ type: Number })
   pageNumber = 1;

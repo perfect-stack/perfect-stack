@@ -63,6 +63,7 @@ describe('QueryService.buildFindOneIncludes', () => {
             sequelize: {
               isDefined: jest.fn((name: string) => Boolean(models[name])),
               model: jest.fn((name: string) => models[name]),
+              getDialect: jest.fn(() => 'postgres'),
             },
           },
         },
@@ -121,5 +122,33 @@ describe('QueryService.buildFindOneIncludes', () => {
         },
       ],
     });
+  });
+
+  it('appends secondary orderByList entries after primary orderByName and orderByDir', async () => {
+    const findAndCountAll = jest.fn().mockResolvedValue({ count: 0, rows: [] });
+    (queryService as any).ormService.sequelize.model = jest.fn(() => ({
+      findAndCountAll,
+    }));
+
+    const result = await queryService.findByCriteria({
+      metaEntityName: 'Media',
+      criteria: [],
+      orderByName: 'corrected_datetime',
+      orderByDir: 'ASC',
+      orderByList: [{ name: 'original_filename', dir: 'ASC' }],
+      pageNumber: 1,
+      pageSize: 16,
+    });
+
+    expect(findAndCountAll).toHaveBeenCalledWith({
+      where: { [Symbol.for('and')]: [] },
+      order: [
+        ['corrected_datetime', 'ASC'],
+        ['original_filename', 'ASC'],
+      ],
+      offset: 0,
+      limit: 16,
+    });
+    expect(result).toEqual(expect.objectContaining({ totalCount: 0, resultList: [] }));
   });
 });

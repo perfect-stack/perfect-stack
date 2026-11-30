@@ -780,6 +780,13 @@ export class QueryService {
     if (queryRequest.orderByName && queryRequest.orderByDir) {
       orderBy.push([queryRequest.orderByName, queryRequest.orderByDir]);
     }
+    if (Array.isArray(queryRequest.orderByList)) {
+      for (const item of queryRequest.orderByList) {
+        if (item?.name && item?.dir) {
+          orderBy.push([item.name, item.dir]);
+        }
+      }
+    }
 
     const offset = (pageNumber - 1) * pageSize;
     const { count, rows } = await model.findAndCountAll({
