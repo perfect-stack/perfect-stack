@@ -589,3 +589,17 @@
 :host ::ng-deep .esri-layer-toggle-list .form-check:last-child {
   margin-bottom: 0;
 }
+
+.map-wrapper.is-layer-menu-open {
+  overflow: visible;
+}
+
+:host ::ng-deep .map-wrapper.is-layer-menu-open .esri-ui,
+:host ::ng-deep .esri-ui:has(calcite-popover[open]) {
+  z-index: 40;
+  overflow: visible;
+}
+
+:host ::ng-deep .esri-ui .esri-expand {
+  --calcite-z-index-popup: 40;
+}

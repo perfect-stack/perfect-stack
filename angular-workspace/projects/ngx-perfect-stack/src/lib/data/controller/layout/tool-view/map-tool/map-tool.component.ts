@@ -222,6 +222,9 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
   private occSub?: Subscription;
   private clusterLookupSub?: Subscription;
   private attributionHandle?: ResourceHandle;
+  private expandTopLayerHandle?: ResourceHandle;
+  private expandExpandedHandle?: ResourceHandle;
+  isLayerMenuOpen = false;
   private globalClickListener?: (event: MouseEvent) => void;
   private destroy$ = new Subject<void>();
 
@@ -587,6 +590,15 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
       this.sketch.destroy();
       this.sketch = undefined;
     }
+    if (this.expandTopLayerHandle) {
+      this.expandTopLayerHandle.remove();
+      this.expandTopLayerHandle = undefined;
+    }
+    if (this.expandExpandedHandle) {
+      this.expandExpandedHandle.remove();
+      this.expandExpandedHandle = undefined;
+    }
+    this.isLayerMenuOpen = false;
     if (this.expandWidget) {
       this.expandWidget.destroy();
       this.expandWidget = undefined;
@@ -4398,6 +4410,29 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
       expandIcon: 'layers',
       expandTooltip: 'Reference Layers',
     });
+
+    this.expandTopLayerHandle?.remove();
+    this.expandTopLayerHandle = reactiveUtils.watch(
+      () => this.expandWidget?.topLayerDisabled,
+      (disabled) => {
+        if (disabled && this.expandWidget) {
+          this.expandWidget.topLayerDisabled = false;
+        }
+      },
+      { initial: true },
+    );
+
+    this.expandExpandedHandle?.remove();
+    this.expandExpandedHandle = reactiveUtils.watch(
+      () => this.expandWidget?.expanded,
+      (expanded) => {
+        this.ngZone.run(() => {
+          this.isLayerMenuOpen = !!expanded;
+          this.cdr.markForCheck();
+        });
+      },
+      { initial: true },
+    );
 
     if (this.expandWidget.container && typeof this.expandWidget.container === 'object') {
       (this.expandWidget.container as HTMLElement).setAttribute(

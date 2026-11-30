@@ -500,6 +500,9 @@ describe('MapToolComponent (Occurrence Clustering & Popover)', () => {
     document.head.appendChild(styleEl);
 
     const host = document.createElement('div');
+    host.style.position = 'fixed';
+    host.style.top = '20px';
+    host.style.left = '20px';
     document.body.appendChild(host);
     (component as any).initReferenceLayers();
     component.expandWidget!.container = host;
@@ -521,6 +524,30 @@ describe('MapToolComponent (Occurrence Clustering & Popover)', () => {
     container.style.maxHeight = '160px';
     expect(listEl.scrollHeight).toBeGreaterThan(listEl.clientHeight);
 
+    expect(component.expandWidget!.topLayerDisabled).toBeFalse();
+    expect(component.isLayerMenuOpen).toBeTrue();
+
+    // Place a z-index: 25 overlay at the exact bounding box of the Reference Layers popup and verify popup stays on top
+    const rect = container.getBoundingClientRect();
+    const popoverEl = host.querySelector('calcite-popover') as any;
+    const overlay = document.createElement('div');
+    overlay.style.position = 'fixed';
+    overlay.style.left = `${rect.left}px`;
+    overlay.style.top = `${rect.top}px`;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+    overlay.style.zIndex = '25';
+    overlay.style.background = 'red';
+    document.body.appendChild(overlay);
+
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    expect(hit && (container.contains(hit) || hit === popoverEl)).toBeTrue();
+
+    component.expandWidget!.collapse();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(component.isLayerMenuOpen).toBeFalse();
+
+    overlay.remove();
     host.remove();
     styleEl.remove();
   });
