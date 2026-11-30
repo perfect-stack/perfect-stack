@@ -15,25 +15,26 @@ export class ControllerListComponent implements OnInit {
   @Input()
   controllers: Controller[] = [];
 
+  private controllerList: string[] | null = null;
+
   constructor(protected readonly propertySheetService: PropertySheetService,
               protected readonly injector: Injector) { }
 
   ngOnInit(): void {
+    this.getControllerList();
   }
 
   getControllerList(): string[] {
-    const controllerList = this.injector.get<NgxPerfectControllerList>(CONTROLLER_LIST);
-    if(!controllerList) {
-      throw new Error('Application must define the list of available Controllers. No provider for CONTROLLER_LIST is available.');
-    }
+    if (!this.controllerList) {
+      const controllerList = this.injector.get<NgxPerfectControllerList | null>(CONTROLLER_LIST, null);
+      const standardControllers = this.injector.get<StandardControllers | null>(STANDARD_CONTROLLERS, null);
 
-    const standardControllers = this.injector.get<StandardControllers>(STANDARD_CONTROLLERS);
-    if(!standardControllers) {
-      throw new Error('Application must define the list of standard Controllers. No provider for STANDARD_CONTROLLERS is available.');
+      this.controllerList = [
+        ...(controllerList?.controllers ?? []),
+        ...(standardControllers?.controllers ?? []),
+      ];
     }
-
-    const combinedControllers = controllerList.controllers.concat(standardControllers.controllers);
-    return combinedControllers;
+    return this.controllerList;
   }
 
   onAddController() {
@@ -51,8 +52,12 @@ export class ControllerListComponent implements OnInit {
 
   onSettings(controller: Controller) {
     console.log(`Edit Settings for controller`);
-    const controllerClass = this.injector.get(controller.class);
-    const propertyList = controllerClass.propertyList;
-    this.propertySheetService.editWithPropertyList(controller.name, controller, propertyList);
+    const controllerClass = controller.class ? this.injector.get<any>(controller.class as any, null) : null;
+    if (controllerClass) {
+      const propertyList = controllerClass.propertyList;
+      this.propertySheetService.editWithPropertyList(controller.name, controller, propertyList);
+    } else {
+      console.warn(`No provider found for controller class "${controller.class}"`);
+    }
   }
 }

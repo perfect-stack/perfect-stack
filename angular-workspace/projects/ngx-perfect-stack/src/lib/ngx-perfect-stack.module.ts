@@ -145,6 +145,7 @@ import { PaginateToolComponent } from './data/controller/layout/tool-view/pagina
 import { ControllerListComponent } from './meta/page/meta-page-edit/controller-list/controller-list.component';
 import {SearchControllerService} from './data/controller/search-controller.service';
 import {STANDARD_CONTROLLERS, standardControllers} from './data/controller/standard-controllers';
+import {CONTROLLER_LIST} from './ngx-perfect-stack-controller-list';
 import { MetaRoleSearchComponent } from './meta/role/meta-role-search/meta-role-search.component';
 import { MetaRoleEditComponent } from './meta/role/meta-role-edit/meta-role-edit.component';
 import {MetaRoleService} from './meta/role/meta-role-service/meta-role.service';
@@ -404,6 +405,7 @@ export function layoutComponentFactory() {
     CustomDateParserFormatter,
     SearchControllerService,
     { provide: 'SearchController', useExisting: SearchControllerService },
+    { provide: CONTROLLER_LIST, useValue: { controllers: [] } },
     { provide: STANDARD_CONTROLLERS, useValue: standardControllers },
     provideAppInitializer(() => {
       const initializerFn = inject(MetaMenuService).initMenu();
