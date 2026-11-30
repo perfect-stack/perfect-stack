@@ -430,4 +430,98 @@ describe('MapToolComponent (Occurrence Clustering & Popover)', () => {
 
     sub.unsubscribe();
   });
+
+  it('builds a scrollable Reference Layers popup menu container', () => {
+    attachMockMapLayers(component);
+    (component.mapView as any).ui = {
+      add: jasmine.createSpy('uiAdd'),
+      remove: jasmine.createSpy('uiRemove'),
+    };
+    component.referenceFeatureLayers = [
+      { layer: { visible: true, destroy: jasmine.createSpy('destroy') } as any, config: { id: 'doc-tracks', title: 'DOC Walking Tracks', url: 'https://example.com/0' } },
+      { layer: { visible: false, destroy: jasmine.createSpy('destroy') } as any, config: { id: 'covenant-areas', title: 'Covenant Areas', url: 'https://example.com/1' } },
+      { layer: { visible: false, destroy: jasmine.createSpy('destroy') } as any, config: { id: 'napalis-protected-areas', title: 'NaPALIS Protected Areas', url: 'https://example.com/2' } },
+    ];
+
+    (component as any).initLayerToggleWidget();
+
+    expect(component.expandWidget).toBeTruthy();
+    const container = component.expandWidget!.content as HTMLElement;
+    expect(container.getAttribute('data-testid')).toBe('layer-toggle-container');
+    expect(container.style.display).toBe('flex');
+    expect(container.style.flexDirection).toBe('column');
+    expect(container.style.maxHeight).toBe('min(340px, 65vh)');
+
+    const listEl = container.querySelector('[data-testid="layer-toggle-list"]') as HTMLElement;
+    expect(listEl).toBeTruthy();
+    expect(listEl.style.overflowY).toBe('auto');
+    expect(listEl.querySelectorAll('input[type="checkbox"]').length).toBe(3);
+  });
+
+  it('renders all 7 reference layers inside a scrollable Expand widget container', async () => {
+    attachMockMapLayers(component);
+    (component.mapView as any).ui = {
+      add: jasmine.createSpy('uiAdd'),
+      remove: jasmine.createSpy('uiRemove'),
+      getPosition: () => 'top-left',
+      emit: jasmine.createSpy('uiEmit'),
+      on: jasmine.createSpy('uiOn').and.returnValue({ remove: () => {} }),
+    };
+    (component.mapView as any).widthBreakpoint = 'large';
+    (component.mapView as any).emit = jasmine.createSpy('emit');
+    (component.mapView as any).on = jasmine.createSpy('on').and.returnValue({ remove: () => {} });
+    component.map = {
+      layers: { indexOf: () => -1, add: jasmine.createSpy('layersAdd') },
+      add: jasmine.createSpy('mapAdd'),
+    } as any;
+    component.mapTool = {
+      type: 'Map',
+      referenceLayers: [
+        { id: 'doc-tracks', title: 'DOC Walking Tracks', url: 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/ArcGIS/rest/services/DOC_Tracks_DTO/FeatureServer/0', minScale: 150000, visible: true },
+        { id: 'doc-huts', title: 'DOC Huts & Shelters', url: 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/arcgis/rest/services/DOC_Huts/FeatureServer/0', minScale: 250000, visible: true },
+        { id: 'doc-public-conservation-land', title: 'Public Conservation Land', url: 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/ArcGIS/rest/services/DOC_Public_Conservation_Land/FeatureServer/0', minScale: 0, visible: false },
+        { id: 'ecological-districts', title: 'Ecological Districts', url: 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/ArcGIS/rest/services/Ecological_Districts/FeatureServer/0', minScale: 0, visible: false },
+        { id: 'doc-operations-regions', title: 'Operations Regions', url: 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/ArcGIS/rest/services/DOC_Operations_Regions/FeatureServer/0', minScale: 0, visible: false },
+        { id: 'covenant-areas', title: 'Covenant Areas', url: 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/arcgis/rest/services/Covenant_Areas/FeatureServer/0', minScale: 0, visible: false },
+        { id: 'napalis-protected-areas', title: 'NaPALIS Protected Areas', url: 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/arcgis/rest/services/DOC_PublicConservationAreas_3Colour_HFV/FeatureServer/0', minScale: 0, visible: false },
+      ],
+    } as any;
+
+    const styleEl = document.createElement('style');
+    styleEl.textContent = `
+      .p-3 { padding: 1rem !important; }
+      .mb-2 { margin-bottom: 0.5rem !important; }
+      .pb-1 { padding-bottom: 0.25rem !important; }
+      .small { font-size: 0.875em; }
+      .form-check { display: block; min-height: 1.5rem; padding-left: 1.5em; margin-bottom: 32px; }
+      .esri-expand__popover-content { flex-direction: column; display: flex; }
+      .esri-expand__content-container { flex-direction: column; flex: auto; justify-content: stretch; display: flex; }
+    `;
+    document.head.appendChild(styleEl);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    (component as any).initReferenceLayers();
+    component.expandWidget!.container = host;
+    await component.expandWidget!.when();
+    component.expandWidget!.expand();
+    await new Promise((r) => setTimeout(r, 300));
+
+    const container = component.expandWidget!.content as HTMLElement;
+    const listEl = container.querySelector('[data-testid="layer-toggle-list"]') as HTMLElement;
+    expect(listEl.querySelectorAll('input[type="checkbox"]').length).toBe(7);
+    expect(container.querySelector('[data-testid="layer-toggle-checkbox-covenant-areas"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="layer-toggle-checkbox-napalis-protected-areas"]')).toBeTruthy();
+
+    // All 7 items fit cleanly within min(340px, 65vh) on standard viewports, and list becomes scrollable when constrained
+    const listRect = listEl.getBoundingClientRect();
+    const lastItemRect = listEl.querySelectorAll('.form-check')[6].getBoundingClientRect();
+    expect(lastItemRect.bottom).toBeLessThanOrEqual(listRect.bottom + 1);
+
+    container.style.maxHeight = '160px';
+    expect(listEl.scrollHeight).toBeGreaterThan(listEl.clientHeight);
+
+    host.remove();
+    styleEl.remove();
+  });
 });

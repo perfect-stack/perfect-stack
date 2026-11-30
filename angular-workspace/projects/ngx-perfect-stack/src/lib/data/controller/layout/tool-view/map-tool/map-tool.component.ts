@@ -4338,15 +4338,33 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     container.setAttribute('data-testid', 'layer-toggle-container');
     container.style.minWidth = '220px';
     container.style.maxWidth = '300px';
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    container.style.maxHeight = 'min(340px, 65vh)';
 
     const title = document.createElement('div');
     title.className = 'fw-bold mb-2 small text-uppercase text-secondary border-bottom pb-1';
+    title.style.flexShrink = '0';
     title.innerText = 'Reference Layers';
     container.appendChild(title);
 
-    for (const { layer, config } of this.referenceFeatureLayers) {
+    const listContainer = document.createElement('div');
+    listContainer.className = 'esri-layer-toggle-list';
+    listContainer.setAttribute('data-testid', 'layer-toggle-list');
+    listContainer.style.overflowY = 'auto';
+    listContainer.style.minHeight = '0';
+    listContainer.style.flex = '1 1 auto';
+    listContainer.style.overscrollBehavior = 'contain';
+    listContainer.style.paddingRight = '6px';
+    (listContainer.style as any).scrollbarWidth = 'thin';
+    (listContainer.style as any).scrollbarColor = '#94a3b8 #f1f5f9';
+    container.appendChild(listContainer);
+
+    this.referenceFeatureLayers.forEach(({ layer, config }, idx) => {
       const itemDiv = document.createElement('div');
-      itemDiv.className = 'form-check form-switch mb-2';
+      itemDiv.className = 'form-check form-switch';
+      itemDiv.style.marginBottom = idx === this.referenceFeatureLayers.length - 1 ? '0' : '0.375rem';
+      itemDiv.style.minHeight = '1.35rem';
 
       const input = document.createElement('input');
       input.className = 'form-check-input';
@@ -4371,8 +4389,8 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
 
       itemDiv.appendChild(input);
       itemDiv.appendChild(label);
-      container.appendChild(itemDiv);
-    }
+      listContainer.appendChild(itemDiv);
+    });
 
     this.expandWidget = new Expand({
       view: this.mapView,
