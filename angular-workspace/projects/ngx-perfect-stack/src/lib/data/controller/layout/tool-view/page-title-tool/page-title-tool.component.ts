@@ -86,7 +86,7 @@ export class PageTitleToolComponent implements OnInit, OnDestroy {
     if (this.editorMode) {
       return !!(this.pageTitleTool?.nameAttributes && this.pageTitleTool.nameAttributes.trim().length > 0);
     }
-    return this.nameAttributes !== null && this.nameAttributes.length > 0;
+    return this.nameAttributes !== null && this.nameAttributes.length > 0 && this.fullName.length > 0;
   }
 
   get editorTitle(): string {
@@ -120,15 +120,17 @@ export class PageTitleToolComponent implements OnInit, OnDestroy {
   }
 
   getNameValue(controlName: string) {
-    return this.formGroup.controls[controlName].value;
+    return this.formGroup?.controls?.[controlName]?.value ?? '';
   }
 
   get fullName() {
-    return this.nameAttributes ? this.nameAttributes.map(name => this.getNameValue(name)).join(' ') : '';
+    return this.nameAttributes
+      ? this.nameAttributes.map(name => this.getNameValue(name)).filter(Boolean).join(' ').trim()
+      : '';
   }
 
   get firstName() {
-    return this.nameAttributes ? this.getNameValue(this.nameAttributes[0]) : '';
+    return this.nameAttributes ? String(this.getNameValue(this.nameAttributes[0]) || '').trim() : '';
   }
 
   static toPageMode(mode: string, isNew: boolean) {

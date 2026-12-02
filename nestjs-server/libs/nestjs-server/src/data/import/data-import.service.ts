@@ -30,16 +30,27 @@ export enum DuplicateCheckAction {
     DUPLICATE_IN_DB_IGNORE,
     DUPLICATE_IN_FILE_ERROR,
     DUPLICATE_IN_DB_ERROR,
+    DUPLICATE_IN_FILE_WARNING,
+    DUPLICATE_IN_DB_WARNING,
     UNABLE_TO_DETERMINE
 }
 
 export class DuplicateCheckResult {
     action: DuplicateCheckAction;
     cellNumber: number;
+    message?: string;
+    additionalResults?: DuplicateCheckResult[];
 
-    constructor(action: DuplicateCheckAction = DuplicateCheckAction.NOT_A_DUPLICATE, cellNumber: number = 0) {
+    constructor(
+        action: DuplicateCheckAction = DuplicateCheckAction.NOT_A_DUPLICATE,
+        cellNumber: number = 0,
+        message?: string,
+        additionalResults?: DuplicateCheckResult[],
+    ) {
         this.action = action;
         this.cellNumber = cellNumber;
+        this.message = message;
+        this.additionalResults = additionalResults;
     }
 }
 
@@ -169,6 +180,7 @@ export class DataImportService {
             headers: dataImportModel.headers,
             executedBy: dataImportModel.executedBy,
             jobId: effectiveJobId,
+            importPhase: 'validate',
         });
         if (!dataImportMapping) {
             throw new Error(`Data import format '${dataImportModel.dataFormat}' not found`);
@@ -181,6 +193,7 @@ export class DataImportService {
                 skipReason: "Blank",
                 skipFlag: true,
                 errors: [],
+                warnings: [],
                 importedEntity: null,
                 skippedColumns: skippedColumns,
                 populatedColumns: [],
@@ -191,6 +204,7 @@ export class DataImportService {
         else {
             const createEntityResponse = await this.createEntity(dataImportMapping, dataImportModel.headers, nextRow, stepIndex, dataImportModel.duplicateCheckList);
             const rowErrors: DataImportError[] = [...createEntityResponse.dataImportErrors];
+            const rowWarnings: DataImportError[] = [...(createEntityResponse.dataImportWarnings || [])];
 
             if(createEntityResponse.duplicateCheckResult.action === DuplicateCheckAction.DUPLICATE_IN_FILE_IGNORE) {
                 dataImportModel.importResult.push({
@@ -198,6 +212,7 @@ export class DataImportService {
                     skipFlag: true,
                     duplicateReason: "Duplicate in file (ignored)",
                     errors: rowErrors,
+                    warnings: rowWarnings,
                     importedEntity: null,
                     skippedColumns: skippedColumns,
                     populatedColumns: createEntityResponse.populatedColumns,
@@ -214,6 +229,7 @@ export class DataImportService {
                         skipReason: "Processed",
                         skipFlag: false,
                         errors: rowErrors,
+                        warnings: rowWarnings,
                         importedEntity: null,
                         skippedColumns: skippedColumns,
                         populatedColumns: createEntityResponse.populatedColumns,
@@ -228,6 +244,7 @@ export class DataImportService {
                             skipFlag: false,
                             duplicateReason: "Duplicate entity in database",
                             errors: rowErrors,
+                            warnings: rowWarnings,
                             importedEntity: null,
                             skippedColumns: skippedColumns,
                             populatedColumns: createEntityResponse.populatedColumns,
@@ -240,6 +257,7 @@ export class DataImportService {
                             skipReason: "Processed",
                             skipFlag: false,
                             errors: rowErrors,
+                            warnings: rowWarnings,
                             importedEntity: null,
                             skippedColumns: skippedColumns,
                             populatedColumns: createEntityResponse.populatedColumns,
@@ -292,6 +310,7 @@ export class DataImportService {
             headers: dataImportModel.headers,
             executedBy: dataImportModel.executedBy,
             jobId: effectiveJobId,
+            importPhase: 'import',
         });
         if (!dataImportMapping) {
             throw new Error(`Data import format '${dataImportModel.dataFormat}' not found`);
@@ -305,6 +324,7 @@ export class DataImportService {
                 skipReason: "Blank",
                 skipFlag: true,
                 errors: [],
+                warnings: [],
                 importedEntity: null,
                 skippedColumns: skippedColumns,
                 populatedColumns: [],
@@ -315,6 +335,7 @@ export class DataImportService {
         else {
             const createEntityResponse = await this.createEntity(dataImportMapping, dataImportModel.headers, nextRow, stepIndex, dataImportModel.duplicateCheckList);
             const rowErrors: DataImportError[] = [...createEntityResponse.dataImportErrors];
+            const rowWarnings: DataImportError[] = [...(createEntityResponse.dataImportWarnings || [])];
             const populatedColumns = mergePopulatedColumns(createEntityResponse.populatedColumns);
 
             if(createEntityResponse.duplicateCheckResult.action === DuplicateCheckAction.DUPLICATE_IN_FILE_IGNORE) {
@@ -324,6 +345,7 @@ export class DataImportService {
                     skipFlag: true,
                     duplicateReason: "Duplicate in file (ignored)",
                     errors: rowErrors,
+                    warnings: rowWarnings,
                     importedEntity: null,
                     skippedColumns: skippedColumns,
                     populatedColumns: populatedColumns,
@@ -341,6 +363,7 @@ export class DataImportService {
                         skipReason: "Processed",
                         skipFlag: false,
                         errors: rowErrors,
+                        warnings: rowWarnings,
                         importedEntity: null,
                         skippedColumns: skippedColumns,
                         populatedColumns: populatedColumns,
@@ -378,6 +401,7 @@ export class DataImportService {
                                 skipReason: "Processed",
                                 skipFlag: false,
                                 errors: rowErrors,
+                                warnings: rowWarnings,
                                 importedEntity: entityResponse.entity.id,
                                 skippedColumns: skippedColumns,
                                 populatedColumns: populatedColumns,
@@ -556,6 +580,7 @@ export class DataImportService {
         };
 
         const dataImportErrors: DataImportError[] = [];
+        const dataImportWarnings: DataImportError[] = [];
         const populatedColumnsByCol = new Map<number, DataImportPopulatedColumn>();
 
         // for each data mapping
@@ -631,38 +656,59 @@ export class DataImportService {
         if(dataImportErrors.length === 0) {
             if(dataImportMapping.duplicateCheck) {
                 duplicateCheckResult = await dataImportMapping.duplicateCheck.checkForDuplicates(headers, entity, duplicateCheckList);
-                const col = duplicateCheckResult.cellNumber !== undefined ? duplicateCheckResult.cellNumber : -1;
-                const duplicateCols = col >= 0 ? [col] : [];
+                const allResults = [
+                    duplicateCheckResult,
+                    ...(duplicateCheckResult.additionalResults || []),
+                ];
 
-                switch (duplicateCheckResult.action) {
-                    case DuplicateCheckAction.NOT_A_DUPLICATE:
-                    case DuplicateCheckAction.DUPLICATE_IN_FILE_IGNORE:
-                    case DuplicateCheckAction.DUPLICATE_IN_DB_IGNORE:
-                        // Do nothing
-                        break;
-                    case DuplicateCheckAction.DUPLICATE_IN_FILE_ERROR:
-                        dataImportErrors.push({
-                            row: rowIdx,
-                            cols: duplicateCols,
-                            message: 'A duplicate in this file already exists - unable to import'
-                        });
-                        break;
-                    case DuplicateCheckAction.DUPLICATE_IN_DB_ERROR:
-                        dataImportErrors.push({
-                            row: rowIdx,
-                            cols: duplicateCols,
-                            message: 'A duplicate entity for this data already exists in the database - unable to import'
-                        });
-                        break;
-                    case DuplicateCheckAction.UNABLE_TO_DETERMINE:
-                        dataImportErrors.push({
-                            row: rowIdx,
-                            cols: duplicateCols,
-                            message: 'Unable to perform duplicate check - due to missing or invalid data'
-                        });
-                        break;
-                    default:
-                        throw new Error('Unhandled duplicate action - needs work ');
+                for (const result of allResults) {
+                    const col = result.cellNumber !== undefined ? result.cellNumber : -1;
+                    const duplicateCols = col >= 0 ? [col] : [];
+
+                    switch (result.action) {
+                        case DuplicateCheckAction.NOT_A_DUPLICATE:
+                        case DuplicateCheckAction.DUPLICATE_IN_FILE_IGNORE:
+                        case DuplicateCheckAction.DUPLICATE_IN_DB_IGNORE:
+                            // Do nothing
+                            break;
+                        case DuplicateCheckAction.DUPLICATE_IN_FILE_ERROR:
+                            dataImportErrors.push({
+                                row: rowIdx,
+                                cols: duplicateCols,
+                                message: result.message || 'A duplicate in this file already exists - unable to import'
+                            });
+                            break;
+                        case DuplicateCheckAction.DUPLICATE_IN_DB_ERROR:
+                            dataImportErrors.push({
+                                row: rowIdx,
+                                cols: duplicateCols,
+                                message: result.message || 'A duplicate entity for this data already exists in the database - unable to import'
+                            });
+                            break;
+                        case DuplicateCheckAction.DUPLICATE_IN_FILE_WARNING:
+                            dataImportWarnings.push({
+                                row: rowIdx,
+                                cols: duplicateCols,
+                                message: result.message || 'Warning: Duplicate value already appears earlier in this file. Row will still be imported.'
+                            });
+                            break;
+                        case DuplicateCheckAction.DUPLICATE_IN_DB_WARNING:
+                            dataImportWarnings.push({
+                                row: rowIdx,
+                                cols: duplicateCols,
+                                message: result.message || 'Warning: Value already exists in the database. Row will still be imported.'
+                            });
+                            break;
+                        case DuplicateCheckAction.UNABLE_TO_DETERMINE:
+                            dataImportErrors.push({
+                                row: rowIdx,
+                                cols: duplicateCols,
+                                message: result.message || 'Unable to perform duplicate check - due to missing or invalid data'
+                            });
+                            break;
+                        default:
+                            throw new Error('Unhandled duplicate action - needs work ');
+                    }
                 }
             }
             else {
@@ -675,6 +721,7 @@ export class DataImportService {
             duplicateCheckResult,
             duplicateCheckAction: duplicateCheckResult.action,
             dataImportErrors,
+            dataImportWarnings,
             populatedColumns: Array.from(populatedColumnsByCol.values())
         };
     }

@@ -23,6 +23,7 @@ export class DataImportRowResult {
     duplicateReason?: string;
     skipFlag!: boolean;
     errors!: DataImportError[];
+    warnings?: DataImportError[];
     importedEntity!: any;
     skippedColumns!: DataImportSkippedColumn[];
     populatedColumns?: DataImportPopulatedColumn[];

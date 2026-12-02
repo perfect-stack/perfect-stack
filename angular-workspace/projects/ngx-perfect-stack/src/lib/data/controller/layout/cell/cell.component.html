@@ -11,6 +11,9 @@
     }
   }
 }
+@else if (formGroup && mode && cell && cell.component && !cell.tool && getCustomComponent(cell.component)) {
+  <ng-container *ngComponentOutlet="getCustomComponent(cell.component); inputs: { mode: mode, cell: cell, formGroup: formGroup, ctx: ctx, idSuffix: idSuffix }"></ng-container>
+}
 @else if (formGroup && mode && cell && cell.attribute && !cell.tool) {
   @switch (cell.attribute.type) {
     @case ('Date') {

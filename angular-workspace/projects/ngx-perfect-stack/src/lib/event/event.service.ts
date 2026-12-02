@@ -90,8 +90,39 @@ export class EventService {
     }
   }
 
-  dispatchOnBeforeSave(ctx: FormContext): void {
-
+  async dispatchOnBeforeSave(pageName: string, ctx?: FormContext): Promise<boolean> {
+    const resolvedPageName = pageName || ctx?.metaPage?.name;
+    const resolvedCtx = ctx || (typeof pageName !== 'string' ? (pageName as unknown as FormContext) : undefined);
+    if (!resolvedPageName || !resolvedCtx) {
+      return true;
+    }
+    const listenerList = this.getListenerList(ListenerType.PageListener, resolvedPageName);
+    for (const listener of listenerList) {
+      const pageListener = listener as PageListener;
+      if (typeof pageListener.onBeforeSave === 'function') {
+        const result = pageListener.onBeforeSave(resolvedCtx);
+        if (result === false) {
+          return false;
+        }
+        if (result instanceof Promise) {
+          const resolved = await result;
+          if (resolved === false) {
+            return false;
+          }
+        } else if (result && typeof (result as any).subscribe === 'function') {
+          const resolved = await new Promise<boolean>((resolve, reject) => {
+            (result as any).subscribe({
+              next: (v: boolean) => resolve(v !== false),
+              error: (err: any) => reject(err),
+            });
+          });
+          if (!resolved) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
   }
 
   dispatchOnAfterSave(ctx: FormContext): void {

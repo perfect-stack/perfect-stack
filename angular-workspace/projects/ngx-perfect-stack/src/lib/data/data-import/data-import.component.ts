@@ -269,6 +269,11 @@ export class DataImportComponent implements OnInit, OnDestroy {
     return this.data.importResult.filter(r => r && !r.skipFlag && r.errors && r.errors.length > 0).length;
   }
 
+  get warningRowCount(): number {
+    if (!this.data?.importResult) return 0;
+    return this.data.importResult.filter(r => r && !r.skipFlag && r.warnings && r.warnings.length > 0).length;
+  }
+
   get validRowCount(): number {
     if (!this.data?.importResult) return 0;
     return this.data.importResult.filter(r => r && !r.skipFlag && (!r.errors || r.errors.length === 0)).length;
@@ -285,7 +290,7 @@ export class DataImportComponent implements OnInit, OnDestroy {
     return Math.max(0, total - processed);
   }
 
-  getRowResultSummary(rowIdx: number): 'Imported' | 'Duplicate' | 'Error' | 'Skipped' | 'Valid' | 'Unprocessed' | '' {
+  getRowResultSummary(rowIdx: number): 'Imported' | 'Duplicate' | 'Error' | 'Warning' | 'Skipped' | 'Valid' | 'Unprocessed' | '' {
     if (!this.data) {
       return '';
     }
@@ -311,6 +316,10 @@ export class DataImportComponent implements OnInit, OnDestroy {
       return 'Error';
     }
 
+    if (rowResult.warnings && rowResult.warnings.length > 0) {
+      return 'Warning';
+    }
+
     return 'Valid';
   }
 
@@ -323,6 +332,7 @@ export class DataImportComponent implements OnInit, OnDestroy {
         return 'bg-primary text-white';
       case 'Error':
         return 'bg-danger text-white';
+      case 'Warning':
       case 'Duplicate':
         return 'bg-warning text-dark';
       case 'Skipped':
@@ -373,14 +383,14 @@ export class DataImportComponent implements OnInit, OnDestroy {
   }
 
   isCellPopulated(rowIdx: number, colIdx: number): boolean {
-    if (this.isCellSkipped(rowIdx, colIdx) || this.findErrors(rowIdx, colIdx)) {
+    if (this.isCellSkipped(rowIdx, colIdx) || this.findErrors(rowIdx, colIdx) || this.findWarnings(rowIdx, colIdx)) {
       return false;
     }
     return !!this.findPopulatedColumn(rowIdx, colIdx);
   }
 
   isCellPopulatedToolTip(rowIdx: number, colIdx: number): string {
-    if (this.isCellSkipped(rowIdx, colIdx) || this.findErrors(rowIdx, colIdx)) {
+    if (this.isCellSkipped(rowIdx, colIdx) || this.findErrors(rowIdx, colIdx) || this.findWarnings(rowIdx, colIdx)) {
       return '';
     }
     const populatedCol = this.findPopulatedColumn(rowIdx, colIdx);
@@ -421,6 +431,33 @@ export class DataImportComponent implements OnInit, OnDestroy {
     return errorMessages && errorMessages.length > 0 ? errorMessages.join(' ') : '';
   }
 
+  findWarnings(rowIdx: number, colIdx: number) {
+    const warnings = [];
+    const rowWarnings = this.data?.importResult?.[rowIdx]?.warnings;
+    if (rowWarnings) {
+      for (const nextWarning of rowWarnings) {
+        if (nextWarning.cols && nextWarning.cols.includes(colIdx)) {
+          warnings.push(nextWarning);
+        }
+      }
+    }
+
+    return warnings.length > 0 ? warnings : null;
+  }
+
+  findWarningMessages(rowIdx: number, colIdx: number): string[] {
+    const warnings = this.findWarnings(rowIdx, colIdx);
+    if (warnings && warnings.length > 0) {
+      return warnings.map(nextWarning => nextWarning.message);
+    }
+    return [];
+  }
+
+  findWarningMessagesAsTooltip(rowIdx: number, colIdx: number): string {
+    const warningMessages = this.findWarningMessages(rowIdx, colIdx);
+    return warningMessages && warningMessages.length > 0 ? warningMessages.join(' ') : '';
+  }
+
   findRowLevelErrors(rowIdx: number) {
     const errors = [];
     const rowErrors = this.data?.importResult?.[rowIdx]?.errors;
@@ -443,6 +480,14 @@ export class DataImportComponent implements OnInit, OnDestroy {
     const rowErrors = this.data?.importResult?.[rowIdx]?.errors;
     if (rowErrors && rowErrors.length > 0) {
       return rowErrors.map(nextError => nextError.message);
+    }
+    return [];
+  }
+
+  findAllRowWarningMessages(rowIdx: number): string[] {
+    const rowWarnings = this.data?.importResult?.[rowIdx]?.warnings;
+    if (rowWarnings && rowWarnings.length > 0) {
+      return rowWarnings.map(nextWarning => nextWarning.message);
     }
     return [];
   }
@@ -498,9 +543,9 @@ export class DataImportComponent implements OnInit, OnDestroy {
   }
 
   // Row filtering
-  rowFilter: 'all' | 'errors' | 'imported' | 'valid' | 'skipped' = 'all';
+  rowFilter: 'all' | 'errors' | 'warnings' | 'imported' | 'valid' | 'skipped' = 'all';
 
-  setRowFilter(filter: 'all' | 'errors' | 'imported' | 'valid' | 'skipped'): void {
+  setRowFilter(filter: 'all' | 'errors' | 'warnings' | 'imported' | 'valid' | 'skipped'): void {
     this.rowFilter = filter;
     this.cdr.markForCheck();
   }
@@ -508,13 +553,16 @@ export class DataImportComponent implements OnInit, OnDestroy {
   isRowVisible(rowIdx: number): boolean {
     if (this.rowFilter === 'all') return true;
     const summary = this.getRowResultSummary(rowIdx);
+    const rowResult = this.data?.importResult?.[rowIdx];
     switch (this.rowFilter) {
       case 'errors':
         return summary === 'Error';
+      case 'warnings':
+        return !!(rowResult && !rowResult.skipFlag && rowResult.warnings && rowResult.warnings.length > 0);
       case 'imported':
         return summary === 'Imported';
       case 'valid':
-        return summary === 'Valid';
+        return summary === 'Valid' || summary === 'Warning';
       case 'skipped':
         return summary === 'Skipped' || summary === 'Duplicate';
       default:
@@ -526,6 +574,8 @@ export class DataImportComponent implements OnInit, OnDestroy {
     switch (this.rowFilter) {
       case 'errors':
         return this.errorRowCount;
+      case 'warnings':
+        return this.warningRowCount;
       case 'imported':
         return this.importedRowCount;
       case 'valid':

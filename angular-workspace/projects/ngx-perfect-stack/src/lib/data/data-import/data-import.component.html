@@ -157,6 +157,9 @@
         <button type="button" class="btn" [ngClass]="rowFilter === 'valid' ? 'btn-info' : 'btn-outline-info'" (click)="setRowFilter('valid')">
           Valid ({{validRowCount}})
         </button>
+        <button type="button" class="btn" [ngClass]="rowFilter === 'warnings' ? 'btn-warning text-dark' : 'btn-outline-warning text-dark'" (click)="setRowFilter('warnings')">
+          Warnings ({{warningRowCount}})
+        </button>
         <button type="button" class="btn" [ngClass]="rowFilter === 'errors' ? 'btn-danger' : 'btn-outline-danger'" (click)="setRowFilter('errors')">
           Errors ({{errorRowCount}})
         </button>
@@ -204,8 +207,20 @@
                 @if (rowErrorMsgs.length > 0) {
                 <div class="mt-1 mb-2">
                   <div class="fw-bold small text-danger">Errors:</div>
-                  <ul class="mb-0 ps-3 small text-warning">
+                  <ul class="mb-0 ps-3 small text-danger">
                     @for (msg of rowErrorMsgs; track $index) {
+                    <li>{{msg}}</li>
+                    }
+                  </ul>
+                </div>
+                }
+                }
+                @if (findAllRowWarningMessages(rowIdx); as rowWarningMsgs) {
+                @if (rowWarningMsgs.length > 0) {
+                <div class="mt-1 mb-2">
+                  <div class="fw-bold small text-warning">Warnings:</div>
+                  <ul class="mb-0 ps-3 small text-warning">
+                    @for (msg of rowWarningMsgs; track $index) {
                     <li>{{msg}}</li>
                     }
                   </ul>
@@ -251,6 +266,13 @@
             <!-- min-height so that tooltip appears for null values, other solutions like moving tooltip to <td> had a layout shift issue-->
             <span class="d-block px-2" style="min-height: 1.2em;"
               [ngbTooltip]="findErrorMessagesAsTooltip(rowIdx, colIdx)">
+              {{control.value}}
+            </span>
+          </td>
+          } @else if (findWarnings(rowIdx, colIdx)) {
+          <td class="bg-warning text-dark">
+            <span class="d-block px-2" style="min-height: 1.2em;"
+              [ngbTooltip]="findWarningMessagesAsTooltip(rowIdx, colIdx)">
               {{control.value}}
             </span>
           </td>

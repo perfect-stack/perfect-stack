@@ -8,6 +8,7 @@ export type CreateEntityResponse = {
     duplicateCheckResult: DuplicateCheckResult;
     duplicateCheckAction: DuplicateCheckAction;
     dataImportErrors: DataImportError[];
+    dataImportWarnings?: DataImportError[];
     populatedColumns: DataImportPopulatedColumn[];
 }
 

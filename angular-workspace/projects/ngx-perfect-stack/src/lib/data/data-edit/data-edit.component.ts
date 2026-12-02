@@ -165,7 +165,7 @@ export class DataEditComponent implements OnInit {
     return ctx.formMap.values().next().value;
   }
 
-  onSave(ctx: FormContext) {
+  async onSave(ctx: FormContext) {
     console.log('onSave() - STARTED');
 
     const form = this.getDataForm(ctx);
@@ -178,6 +178,12 @@ export class DataEditComponent implements OnInit {
 
     if(form && form.valid) {
       console.log('onSave() - VALID');
+      const canProceed = await this.eventService.dispatchOnBeforeSave(ctx.metaPage.name, ctx);
+      if (!canProceed) {
+        console.log('onSave() - CANCELLED BY LISTENER');
+        return;
+      }
+
       const entityData = form.value;
       console.log(`DataEdit: form value:`, entityData);
 

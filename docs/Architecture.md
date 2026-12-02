@@ -81,8 +81,10 @@ perfect-stack/
 Located at [`angular-workspace/projects/ngx-perfect-stack/src/lib`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib):
 - **[`data/`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib/data)**:
   - `data-search/`: Dynamic search pages, criteria filters, sorting, and result tables.
-  - `data-edit/`: Dynamic create/edit forms with automatic validation, dirty checking, and save handlers.
+  - `data-edit/`: Dynamic create/edit forms with automatic validation, dirty checking, and save handlers. `DataEditComponent.onSave` awaits `EventService.dispatchOnBeforeSave` (`PageListener.onBeforeSave` returning `void | boolean | Promise<boolean> | Observable<boolean>`), aborting save cleanly if a listener returns `false`.
   - `data-service/`: Angular HTTP client communicating with backend `DataService` and `QueryService`.
+  - `controller/layout/cell/`: `CellComponent` supports application-provided custom cell components via the `CUSTOM_CELL_COMPONENTS` multi-provider `InjectionToken`, rendering matching `cell.component` names dynamically through `*ngComponentOutlet` with `{ mode, cell, formGroup, ctx, idSuffix }` inputs.
+  - `controller/layout/tool-view/page-title-tool/`: `PageTitleToolComponent` displays a `"New <entityNameSingular>"` fallback title when evaluating an empty title expression on unsaved entities.
   - `controller/layout/controls/geometry-control/`: `GeometryControlComponent` + `gpx-geojson.utils.ts` supporting GeoJSON editing, `.geojson`/`.json`/`.gpx` file drop/upload, GPX paste interception (preferring tracks/routes via Choice 1 with `DOMParser`, 2D WGS84 normalization, `FeatureCollection` extraction, and Douglas-Peucker line simplification above 250 vertices), forced map pan/zoom on import via `MapEditCoordinatorService.panToTarget(..., true)`, and sibling `centerpoint` auto-sync (including `MultiPoint` centroid).
   - `controller/layout/tool-view/map-tool/`: ArcGIS `MapToolComponent`, `MapEditCoordinatorService` (including `MapPanRequest` with `force` zoom/pan and deferred readiness handling), and `MapPreferencesService` (versioned, extendable `localStorage` persistence for map size mode excluding `fullscreen`, basemap, and reference layer visibility toggles, plus `MapReferenceLayer` `opacity`/`renderer` overrides, and rendering for `Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`, and `MultiPolygon`).
 - **[`template/`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib/template)**:
@@ -228,7 +230,7 @@ To eliminate port collisions between CARMON (`3080` backend, `4200` frontend, `4
 
 ## 7. Data Import & Job Lifecycle Subsystem
 
-Data Import provides a robust, two-phase bulk data processing pipeline (`validating` -> `importing`) with full historical tracking, searchability, row-level error analysis, and conflict-checked entity rollback.
+Data Import provides a robust, two-phase bulk data processing pipeline (`validating` -> `importing`, exposed to row converters via `DataImportContext.importPhase: 'validate' | 'import'`) with full historical tracking, row-level error and non-blocking warning analysis, and conflict-checked entity rollback.
 
 ### 7.1. Job Metadata Tracking
 The `Job` Meta Entity tracks structured execution metrics and metadata:
@@ -238,17 +240,21 @@ The `Job` Meta Entity tracks structured execution metrics and metadata:
 - `row_count`, `imported_count`, `error_count`, `valid_count`, `skipped_count` (Integer): Granular row statistics.
 - `status`: Supports `Submitted`, `Processing`, `Completed`, `Error`, `Stopped`, and `RolledBack`.
 
-### 7.2. Endpoints ([`DataImportJobController`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/nestjs-server/libs/nestjs-server/src/job/data-import-job.controller.ts))
+### 7.2. Duplicate Checks & Non-Blocking Warnings
+- `DuplicateCheckAction` supports `'block'`, `'skip'`, and `'warn'`.
+- `DuplicateCheckResult` supports `additionalResults` with custom `message` strings so a single check can inspect multiple keys (e.g. both `field_number` and `record_number`) and report `DUPLICATE_IN_FILE_WARNING` / `DUPLICATE_IN_DB_WARNING` (`ResultType.Warning`) in `DataImportRow.warnings` without preventing import.
+
+### 7.3. Endpoints ([`DataImportJobController`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/nestjs-server/libs/nestjs-server/src/job/data-import-job.controller.ts))
 - `POST /job/data-import/upload-file`: Accepts a file upload, persists tracking metadata into the `Job`, and initiates `Data Import - Validate`.
 - `POST /job/data-import/import`: Submits `Data Import - Import` for execution.
 - `GET /job/data-import/search`: Reverse-chronological search over import jobs with pagination (`pageNumber`, `pageSize`), multi-select status filtering (`status=Completed,RolledBack`), and text search (`search=...`). Excludes the large `data` blob for fast response times.
 - `POST /job/data-import/rollback/:jobId`: Safely deletes all entities created by the import. It calls `DataService.destroyCheck()` on each created entity to ensure no downstream foreign key relationships exist before deletion; if dependencies are found, returns HTTP 409 Conflict. If clean, deletes entities and transitions the job to `RolledBack`.
 
-### 7.3. UI Components ([`ngx-perfect-stack`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack))
+### 7.4. UI Components ([`ngx-perfect-stack`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack))
 - **`DataImportSearchComponent` (`/data/import/jobs`)**: Interactive search screen displaying import timestamp, user, filename, format, status pill badges, and row statistics. Enables users to inspect past imports and jump directly into the full import viewer.
 - **`DataImportComponent` (`/data/import`)**:
   - Direct links to created entities (`/data/:entityName/view/:id`).
-  - Row filter bar (`All`, `Errors`, `Imported`, `Valid`, `Skipped`) allowing immediate isolation of failed rows in large spreadsheets.
+  - Row filter bar (`All`, `Errors`, `Warnings`, `Imported`, `Valid`, `Skipped`) plus yellow warning status pills/tooltips alongside blocking error messages.
   - Rollback modal trigger to safely remove all created entities.
 
 ---
