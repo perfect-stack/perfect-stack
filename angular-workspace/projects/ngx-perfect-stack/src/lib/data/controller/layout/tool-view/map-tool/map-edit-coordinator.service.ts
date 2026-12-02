@@ -28,6 +28,11 @@ export interface MapEditRequest {
   drawTool?: MapDrawTool;
 }
 
+export interface MapPanRequest {
+  target: MapEditTarget;
+  force?: boolean;
+}
+
 /**
  * Resolves a MapEditTarget from a child FormGroup (either Location or an Occurrence row inside a FormArray).
  */
@@ -82,7 +87,7 @@ export class MapEditCoordinatorService {
   readonly editRequest$ = new Subject<MapEditRequest>();
   readonly focusCard$ = new Subject<number>();
   readonly focusEvent$ = new Subject<void>();
-  readonly panToTarget$ = new Subject<MapEditTarget>();
+  readonly panToTarget$ = new Subject<MapPanRequest>();
   readonly cancelEdit$ = new Subject<void>();
 
   constructor(@Optional() private readonly mapPreferences?: MapPreferencesService) {
@@ -213,8 +218,8 @@ export class MapEditCoordinatorService {
     });
   }
 
-  panToTarget(target: MapEditTarget): void {
-    this.panToTarget$.next(target);
+  panToTarget(target: MapEditTarget, force = false): void {
+    this.panToTarget$.next({ target, force });
   }
 
   setMapSizeMode(mode: MapSizeMode): void {

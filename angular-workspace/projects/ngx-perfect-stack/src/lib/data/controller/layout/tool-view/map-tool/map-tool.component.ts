@@ -25,6 +25,7 @@ import * as reactiveUtils from '@arcgis/core/core/reactiveUtils';
 import type { ResourceHandle } from '@arcgis/core/core/Handles';
 import Graphic from '@arcgis/core/Graphic';
 import EsriMap from '@arcgis/core/Map';
+import Multipoint from '@arcgis/core/geometry/Multipoint';
 import Point from '@arcgis/core/geometry/Point';
 import Polygon from '@arcgis/core/geometry/Polygon';
 import Polyline from '@arcgis/core/geometry/Polyline';
@@ -54,6 +55,7 @@ import {
   MapEditCoordinatorService,
   MapEditRequest,
   MapEditTarget,
+  MapPanRequest,
   MapSizeMode,
   resolveTargetFromFormGroup,
 } from './map-edit-coordinator.service';
@@ -202,6 +204,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
   private isRebuildingMap = false;
   private isViewReadyForViewportSync = false;
   private pendingGoToCount = 0;
+  private pendingPanRequest: MapPanRequest | null = null;
   private activeEditKind: 'geometry' | 'centerpoint' = 'geometry';
 
   private occurrenceAnchors: OccurrenceAnchor[] = [];
@@ -632,6 +635,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     this.occurrenceAnchors = [];
     this.isViewReadyForViewportSync = false;
     this.pendingGoToCount = 0;
+    this.pendingPanRequest = null;
   }
 
   setBasemap(type: 'topo' | 'satellite'): void {
@@ -1415,6 +1419,11 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
         if (onReady) {
           onReady();
         }
+        if (this.pendingPanRequest) {
+          const pending = this.pendingPanRequest;
+          this.pendingPanRequest = null;
+          this.panMapToTarget(pending.target, !!pending.force, false);
+        }
         this.isViewReadyForViewportSync = true;
       });
     });
@@ -1644,8 +1653,18 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
 
     this.mapCoordinator.panToTarget$
       .pipe(takeUntil(this.destroy$))
-      .subscribe((target: MapEditTarget) => {
-        this.panMapToTarget(target);
+      .subscribe((req: MapPanRequest) => {
+        if (
+          req.force &&
+          this.mapCoordinator?.isTargetActive(req.target.formGroup, req.target.geometryAttr) &&
+          this.activeEditKind === 'geometry' &&
+          this.sketch
+        ) {
+          this.cancelSketchSafely();
+          this.mapCoordinator.setPhase('updating');
+          this.loadActiveTargetIntoSketch(req.target);
+        }
+        this.panMapToTarget(req.target, !!req.force);
       });
 
     this.mapCoordinator.cancelEdit$
@@ -1728,7 +1747,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
   }
 
   private getActiveEditSymbolForType(esriGeomType: string): any {
-    if (esriGeomType === 'point') {
+    if (esriGeomType === 'point' || esriGeomType === 'multipoint') {
       return new SimpleMarkerSymbol({
         style: 'circle',
         color: '#ff2dc0',
@@ -1993,6 +2012,49 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
           this.clearLocationControl();
         }
         this.hasMarker = true;
+      } else if (geom.type === 'multipoint') {
+        const mp = geom as Multipoint;
+        if (mp.points && mp.points.length > 0) {
+          const coordinates = mp.points.map((p) => {
+            const wgs = this.mapXYToWgs84(p[0], p[1]);
+            return [Number(wgs.lng.toFixed(7)), Number(wgs.lat.toFixed(7))];
+          });
+          const multiPointGeoJson = {
+            type: 'MultiPoint',
+            coordinates,
+          };
+
+          if (geomCtrl) {
+            geomCtrl.patchValue(multiPointGeoJson);
+            geomCtrl.markAsDirty();
+            geomCtrl.updateValueAndValidity();
+          }
+          if (cpCtrl) {
+            const sumLng = coordinates.reduce((acc, c) => acc + c[0], 0);
+            const sumLat = coordinates.reduce((acc, c) => acc + c[1], 0);
+            cpCtrl.patchValue({
+              type: 'Point',
+              coordinates: [
+                Number((sumLng / coordinates.length).toFixed(7)),
+                Number((sumLat / coordinates.length).toFixed(7)),
+              ],
+            });
+            cpCtrl.markAsDirty();
+            cpCtrl.updateValueAndValidity();
+          }
+          if (eastingCtrl && northingCtrl) {
+            eastingCtrl.patchValue(null);
+            northingCtrl.patchValue(null);
+            eastingCtrl.markAsDirty();
+            northingCtrl.markAsDirty();
+            eastingCtrl.updateValueAndValidity();
+            northingCtrl.updateValueAndValidity();
+          }
+          if (isEventTarget) {
+            this.clearLocationControl();
+          }
+          this.hasMarker = true;
+        }
       } else if (geom.type === 'polyline') {
         const pl = geom as Polyline;
         if (pl.paths?.[0]) {
@@ -2549,6 +2611,36 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
               if (isOccInSketch) {
                 allExtentGraphics.push(new Graphic({ geometry: esriGeom }));
               }
+            } else if (esriGeom.type === 'multipoint') {
+              const mp = esriGeom as Multipoint;
+              if (!isOccInSketch) {
+                const mpGraphic = new Graphic({
+                  geometry: mp,
+                  symbol: new SimpleMarkerSymbol({
+                    style: 'circle',
+                    color: strokeColor as any,
+                    size: isOccActive || isOccHovered ? 10 : 8,
+                    outline: { color: '#ffffff', width: 1.5 },
+                  }),
+                  attributes: attrs,
+                });
+                this.occurrenceGraphicsLayer.add(mpGraphic);
+                allExtentGraphics.push(mpGraphic);
+              } else {
+                allExtentGraphics.push(new Graphic({ geometry: mp }));
+              }
+
+              if (occCp && occCp.type === 'Point') {
+                anchorPoint = this.geoJsonToEsriGeometry(occCp) as Point;
+              } else if (mp.points && mp.points.length > 0) {
+                const sumX = mp.points.reduce((acc, p) => acc + p[0], 0);
+                const sumY = mp.points.reduce((acc, p) => acc + p[1], 0);
+                anchorPoint = new Point({
+                  x: sumX / mp.points.length,
+                  y: sumY / mp.points.length,
+                  spatialReference: mp.spatialReference ?? this.mapSpatialReference,
+                });
+              }
             } else if (esriGeom.type === 'polyline') {
               if (!isOccInSketch) {
                 // White halo casing under polyline for legibility on Topo & Satellite
@@ -2656,7 +2748,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
   }
 
   private addEventGraphics(
-    esriGeom: Point | Polyline | Polygon,
+    esriGeom: Point | Multipoint | Polyline | Polygon,
     eventCp: any,
     isHighlighted: boolean,
     extentCollector: Graphic[],
@@ -2695,6 +2787,26 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
       });
       this.eventGraphicsLayer.addMany([circle, text]);
       extentCollector.push(circle);
+    } else if (esriGeom.type === 'multipoint') {
+      const mpGraphic = new Graphic({
+        geometry: esriGeom,
+        symbol: new SimpleMarkerSymbol({
+          style: 'circle',
+          color,
+          size: isHighlighted ? 11 : 9,
+          outline: { color: '#ffffff', width: 1.5 },
+        }),
+        attributes: attrs,
+      });
+      this.eventGraphicsLayer.add(mpGraphic);
+      extentCollector.push(mpGraphic);
+
+      if (eventCp && eventCp.type === 'Point') {
+        const cpPt = this.geoJsonToEsriGeometry(eventCp) as Point;
+        if (cpPt) {
+          this.addEventCenterpointPin(cpPt, isHighlighted, extentCollector);
+        }
+      }
     } else if (esriGeom.type === 'polyline') {
       const halo = new Graphic({
         geometry: esriGeom,
@@ -3198,8 +3310,12 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     this.executeGoTo(graphics, { animate: false });
   }
 
-  panMapToTarget(target: MapEditTarget): void {
+  panMapToTarget(target: MapEditTarget, force = false, allowDefer = true): void {
     if (!this.mapView) {
+      return;
+    }
+    if (allowDefer && this.mapView.ready === false) {
+      this.pendingPanRequest = { target, force };
       return;
     }
     const geo =
@@ -3213,8 +3329,8 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
       return;
     }
 
-    // Only pan/zoom if geometry lies outside current viewport
-    if (this.mapView.extent) {
+    // Only pan/zoom if geometry lies outside current viewport unless forced (e.g. file import)
+    if (!force && this.mapView.extent) {
       try {
         if (esriGeom.type === 'point' && this.mapView.extent.contains(esriGeom as Point)) {
           return;
@@ -3227,17 +3343,26 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
       }
     }
 
+    this.hasInitializedView = true;
+
     if (esriGeom.type === 'point') {
       this.executeGoTo({
         center: esriGeom as Point,
         zoom: Math.max(this.mapView.zoom || this.zoom, 13),
       });
     } else if (esriGeom.extent) {
-      this.executeGoTo(esriGeom.extent.expand(1.3));
+      if (esriGeom.extent.width === 0 && esriGeom.extent.height === 0) {
+        this.executeGoTo({
+          center: esriGeom.extent.center,
+          zoom: Math.max(this.mapView.zoom || this.zoom, 13),
+        });
+      } else {
+        this.executeGoTo(esriGeom.extent.expand(1.3));
+      }
     }
   }
 
-  geoJsonToEsriGeometry(geo: any): Point | Polyline | Polygon | null {
+  geoJsonToEsriGeometry(geo: any): Point | Multipoint | Polyline | Polygon | null {
     const parsed = parseGeoJsonGeometry(geo);
     if (!parsed || !parsed.type || !parsed.coordinates) {
       return null;
@@ -3247,6 +3372,13 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
       const [lng, lat] = parsed.coordinates;
       const [x, y] = this.wgs84ToMapXY(lng, lat);
       return new Point({ x, y, spatialReference: this.mapSpatialReference });
+    }
+
+    if (parsed.type === 'MultiPoint') {
+      const points = Array.isArray(parsed.coordinates)
+        ? parsed.coordinates.map((c: [number, number]) => this.wgs84ToMapXY(c[0], c[1]))
+        : [];
+      return new Multipoint({ points, spatialReference: this.mapSpatialReference });
     }
 
     if (parsed.type === 'LineString') {
@@ -4106,7 +4238,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
           continue;
         }
 
-        if (esriGeom.type === 'point') {
+        if (esriGeom.type === 'point' || esriGeom.type === 'multipoint') {
           const symbol = new SimpleMarkerSymbol({
             style: 'circle',
             color: '#0d6efd',

@@ -55,37 +55,63 @@
 
     <!-- Collapsible GeoJSON Textarea Panel -->
     @if (isExpanded()) {
-      <div class="geometry-geojson-panel position-relative mt-2">
-        <div class="geometry-action-buttons">
-          <button type="button"
-                  class="btn btn-sm btn-light border geometry-action-btn"
-                  title="Format GeoJSON"
-                  [disabled]="!hasValue() || hasErrors()"
-                  (click)="formatGeoJson()"
-                  [attr.data-testid]="'format-edit-' + attributeName()">
-            <span class="material-symbols-outlined action-icon">format_align_left</span>
-          </button>
-          <button type="button"
-                  class="btn btn-sm btn-light border geometry-action-btn"
-                  [title]="copied() ? 'Copied!' : 'Copy GeoJSON'"
-                  [disabled]="!hasValue()"
-                  (click)="copyToClipboard()"
-                  [attr.data-testid]="'copy-edit-' + attributeName()">
-            <span class="material-symbols-outlined action-icon">{{ copied() ? 'check' : 'content_copy' }}</span>
-          </button>
+      <div class="geometry-geojson-panel d-flex align-items-stretch gap-2 mt-2">
+        <div class="geometry-textarea-wrapper position-relative flex-grow-1">
+          <div class="geometry-action-buttons">
+            <button type="button"
+                    class="btn btn-sm btn-light border geometry-action-btn"
+                    title="Format GeoJSON"
+                    [disabled]="!hasValue() || hasErrors()"
+                    (click)="formatGeoJson()"
+                    [attr.data-testid]="'format-edit-' + attributeName()">
+              <span class="material-symbols-outlined action-icon">format_align_left</span>
+            </button>
+            <button type="button"
+                    class="btn btn-sm btn-light border geometry-action-btn"
+                    [title]="copied() ? 'Copied!' : 'Copy GeoJSON'"
+                    [disabled]="!hasValue()"
+                    (click)="copyToClipboard()"
+                    [attr.data-testid]="'copy-edit-' + attributeName()">
+              <span class="material-symbols-outlined action-icon">{{ copied() ? 'check' : 'content_copy' }}</span>
+            </button>
+          </div>
+
+          <textarea rows="6"
+                    class="form-control font-monospace geometry-textarea"
+                    [class.is-invalid]="hasErrors() && touched"
+                    [id]="componentId()"
+                    [name]="attributeName()"
+                    [disabled]="disabled"
+                    [value]="rawText()"
+                    (input)="onTextInput($event)"
+                    (paste)="onTextPaste($event)"
+                    (blur)="onBlur()"
+                    placeholder="Paste or enter GeoJSON here..."
+                    [attr.data-testid]="'textarea-' + attributeName()"></textarea>
         </div>
 
-        <textarea rows="6"
-                  class="form-control font-monospace geometry-textarea"
-                  [class.is-invalid]="hasErrors() && touched"
-                  [id]="componentId()"
-                  [name]="attributeName()"
-                  [disabled]="disabled"
-                  [value]="rawText()"
-                  (input)="onTextInput($event)"
-                  (blur)="onBlur()"
-                  placeholder="Paste or enter GeoJSON here..."
-                  [attr.data-testid]="'textarea-' + attributeName()"></textarea>
+        <input #fileInput
+               type="file"
+               class="d-none"
+               accept=".geojson,.json,.gpx,application/geo+json,application/json,application/gpx+xml"
+               [disabled]="disabled"
+               (change)="onFileSelected($event)"
+               [attr.data-testid]="'file-input-' + attributeName()" />
+
+        <button type="button"
+                class="geometry-drop-zone btn d-flex flex-column align-items-center justify-content-center text-center flex-shrink-0"
+                [class.is-drag-over]="isDragOver()"
+                [disabled]="disabled"
+                (click)="fileInput.click()"
+                (dragover)="onDragOver($event)"
+                (dragleave)="onDragLeave($event)"
+                (drop)="onFileDrop($event)"
+                title="Click or drop a .geojson, .json, or .gpx file"
+                [attr.data-testid]="'drop-zone-' + attributeName()">
+          <span class="material-symbols-outlined geometry-drop-icon mb-1">upload_file</span>
+          <span class="geometry-drop-title">Drop or Upload</span>
+          <span class="geometry-drop-hint">.geojson, .json, .gpx</span>
+        </button>
       </div>
     }
 

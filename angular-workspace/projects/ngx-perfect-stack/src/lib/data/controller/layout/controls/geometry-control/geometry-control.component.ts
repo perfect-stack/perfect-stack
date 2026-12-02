@@ -7,6 +7,7 @@ import {ResultType, ValidationResult} from '../../../../../domain/meta.rule';
 import {ToastService} from '../../../../../utils/toasts/toast.service';
 import {GeoJsonPoint, MapService} from '../../tool-view/map-tool/map.service';
 import {MapEditCoordinatorService, resolveTargetFromFormGroup} from '../../tool-view/map-tool/map-edit-coordinator.service';
+import {extractGeometryFromGeoJson, isGpxText, parseGpxToGeoJsonGeometry} from './gpx-geojson.utils';
 
 export interface GeoJsonValidationResult {
   valid: boolean;
@@ -499,6 +500,7 @@ export class GeometryControlComponent implements OnInit, ControlValueAccessor {
 
   readonly isExpanded: WritableSignal<boolean> = signal<boolean>(false);
   readonly copied: WritableSignal<boolean> = signal<boolean>(false);
+  readonly isDragOver: WritableSignal<boolean> = signal<boolean>(false);
   readonly rawText: WritableSignal<string> = signal<string>('');
   readonly geometryValue: WritableSignal<any> = signal<any>(null);
   readonly validationError: WritableSignal<string | null> = signal<string | null>(null);
@@ -734,6 +736,171 @@ export class GeometryControlComponent implements OnInit, ControlValueAccessor {
     this.updateTextValue(text);
   }
 
+  onTextPaste(event: ClipboardEvent): void {
+    if (this.disabled) {
+      return;
+    }
+    const pasted = event.clipboardData?.getData('text/plain');
+    if (!pasted || !pasted.trim()) {
+      return;
+    }
+
+    if (isGpxText(pasted)) {
+      event.preventDefault();
+      this.applyImportedContent(pasted);
+      return;
+    }
+
+    const trimmed = pasted.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed?.type === 'FeatureCollection' || parsed?.type === 'Feature') {
+          event.preventDefault();
+          this.applyImportedContent(pasted);
+        }
+      } catch {
+        // Let normal paste + validation handle malformed JSON
+      }
+    }
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (this.disabled) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOver.set(true);
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOver.set(false);
+  }
+
+  onFileDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOver.set(false);
+    if (this.disabled) {
+      return;
+    }
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.handleImportedFile(file);
+    }
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) {
+      this.handleImportedFile(file);
+    }
+    if (input) {
+      input.value = '';
+    }
+  }
+
+  private async handleImportedFile(file: File): Promise<void> {
+    const lowerName = (file.name || '').toLowerCase();
+    if (
+      !lowerName.endsWith('.gpx') &&
+      !lowerName.endsWith('.geojson') &&
+      !lowerName.endsWith('.json')
+    ) {
+      this.toastService.showError('Please select a .geojson, .json, or .gpx file', true);
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      this.applyImportedContent(text, file.name);
+    } catch (e: any) {
+      this.toastService.showError(`Failed to read file: ${e?.message || 'Unknown error'}`, true);
+    }
+  }
+
+  private applyImportedContent(text: string, sourceName?: string): void {
+    this.onBlur();
+
+    const lowerSource = (sourceName || '').toLowerCase();
+    const treatAsGpx = lowerSource.endsWith('.gpx') || isGpxText(text);
+
+    let extractedGeometry: any = null;
+    let errorMsg: string | undefined;
+    let warnings: string[] = [];
+    let simplified = false;
+    let originalVertexCount = 0;
+    let finalVertexCount = 0;
+
+    if (treatAsGpx) {
+      const gpxRes = parseGpxToGeoJsonGeometry(text);
+      extractedGeometry = gpxRes.geometry;
+      errorMsg = gpxRes.error;
+      warnings = gpxRes.warnings;
+      simplified = !!gpxRes.simplified;
+      originalVertexCount = gpxRes.originalVertexCount ?? 0;
+      finalVertexCount = gpxRes.finalVertexCount ?? 0;
+    } else {
+      let parsed: any;
+      try {
+        parsed = JSON.parse(text);
+      } catch (e: any) {
+        errorMsg = `Invalid JSON syntax: ${e?.message || 'parse failed'}`;
+      }
+
+      if (!errorMsg) {
+        const geoRes = extractGeometryFromGeoJson(parsed);
+        extractedGeometry = geoRes.geometry;
+        errorMsg = geoRes.error;
+        warnings = geoRes.warnings;
+        simplified = !!geoRes.simplified;
+        originalVertexCount = geoRes.originalVertexCount ?? 0;
+        finalVertexCount = geoRes.finalVertexCount ?? 0;
+      }
+    }
+
+    if (errorMsg || !extractedGeometry) {
+      this.toastService.showError(errorMsg || 'Unable to import geometry', true);
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const normalized = normalizeGeoJson(extractedGeometry);
+    const formatted = JSON.stringify(normalized, null, 2);
+    this.updateTextValue(formatted);
+
+    if (!this.validationError()) {
+      const prefix = treatAsGpx ? 'Converted GPX to' : 'Imported';
+      const detailParts: string[] = [`${normalized.type}`];
+      if (simplified) {
+        detailParts.push(`simplified ${originalVertexCount} -> ${finalVertexCount} pts`);
+      } else if (finalVertexCount > 0 && normalized.type !== 'Point') {
+        detailParts.push(`${finalVertexCount} pts`);
+      }
+      const warningSuffix = warnings.length > 0 ? ` (${warnings.join(' ')})` : '';
+      this.toastService.showSuccess(`${prefix} GeoJSON (${detailParts.join(', ')})${warningSuffix}`);
+
+      if (this.mapCoordinator && this.formGroup) {
+        const target = resolveTargetFromFormGroup(
+          this.formGroup,
+          this.attributeName(),
+          this.centerpointAttributeName(),
+        );
+        if (target) {
+          this.mapCoordinator.panToTarget(target, true);
+        }
+      }
+    } else {
+      this.toastService.showError(this.validationError()!, true);
+    }
+
+    this.cdr.markForCheck();
+  }
+
   onBlur(): void {
     this.onTouch();
     if (this.formControl) {
@@ -803,6 +970,25 @@ export class GeometryControlComponent implements OnInit, ControlValueAccessor {
         type: 'Point',
         coordinates: [Number(geometry.coordinates[0]), Number(geometry.coordinates[1])],
       };
+    } else if (geometry.type === 'MultiPoint' && Array.isArray(geometry.coordinates)) {
+      const validPts = geometry.coordinates.filter(
+        (c: any) =>
+          Array.isArray(c) &&
+          c.length >= 2 &&
+          Number.isFinite(Number(c[0])) &&
+          Number.isFinite(Number(c[1])),
+      );
+      if (validPts.length > 0) {
+        const sumLng = validPts.reduce((acc: number, c: any) => acc + Number(c[0]), 0);
+        const sumLat = validPts.reduce((acc: number, c: any) => acc + Number(c[1]), 0);
+        nextCenter = {
+          type: 'Point',
+          coordinates: [
+            Number((sumLng / validPts.length).toFixed(7)),
+            Number((sumLat / validPts.length).toFixed(7)),
+          ],
+        };
+      }
     } else if (geometry.type === 'LineString' || geometry.type === 'MultiLineString') {
       const coords =
         geometry.type === 'LineString' ? geometry.coordinates : geometry.coordinates?.[0];
