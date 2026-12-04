@@ -1,4 +1,4 @@
-import {ChangeDetectorRef, Component, Input, OnInit} from '@angular/core';
+import {ChangeDetectorRef, Component, Input, OnDestroy, OnInit} from '@angular/core';
 import {FormContext, FormService} from '../../../../data-edit/form-service/form.service';
 import {Template, TreeNodeTypeConfig, TreeTool} from '../../../../../domain/meta.page';
 import {DataService} from '../../../../data-service/data.service';
@@ -10,7 +10,7 @@ import {ToastService} from '../../../../../utils/toasts/toast.service';
 import {NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {MessageDialogComponent} from '../../../../../utils/message-dialog/message-dialog.component';
 import {AbstractControl, UntypedFormArray, UntypedFormGroup} from '@angular/forms';
-import {from, of, Observable} from 'rxjs';
+import {from, of, Observable, Subscription} from 'rxjs';
 import {catchError, map} from 'rxjs/operators';
 import {SaveResponse} from '../../../../data-service/save.response';
 import {ValidationResultMapController} from '../../../../../domain/meta.rule';
@@ -28,7 +28,7 @@ import {
   styleUrls: ['./tree-tool.component.scss'],
   standalone: false
 })
-export class TreeToolComponent implements OnInit {
+export class TreeToolComponent implements OnInit, OnDestroy {
 
   @Input()
   treeTool: TreeTool;
@@ -39,10 +39,16 @@ export class TreeToolComponent implements OnInit {
   @Input()
   editorMode = false;
 
+  allRootNodes: any[] = [];
   rootNodes: any[] = [];
   metaEntity: MetaEntity | null = null;
   loading = false;
   error: string | null = null;
+
+  filterOptions: string[] = [];
+  filterLabel = 'Filter';
+  selectedFilterValue: string | null = null;
+  readonly filterSelectId = `ps-tree-filter-${Math.random().toString(36).slice(2, 9)}`;
 
   expandedSet = new Set<string>();
   loadingNodes = new Set<string>();
@@ -54,6 +60,9 @@ export class TreeToolComponent implements OnInit {
   savingDetail = false;
   errorDetail: string | null = null;
   originalDetailValueJson: string | null = null;
+
+  private metaEntitySub?: Subscription;
+  private treeSub?: Subscription;
 
   constructor(
     protected readonly dataService: DataService,
@@ -71,7 +80,13 @@ export class TreeToolComponent implements OnInit {
   }
 
   set rootNode(value: any | null) {
-    this.rootNodes = value ? (Array.isArray(value) ? value : [value]) : [];
+    const rawNodes = value ? (Array.isArray(value) ? value : [value]) : [];
+    this.allRootNodes = this.sortNodesIfConfigured(rawNodes);
+    this.rootNodes = this.getFilteredRootNodes();
+  }
+
+  get hasFilterControl(): boolean {
+    return !!(this.treeTool?.filterAttribute && this.filterOptions.length > 0);
   }
 
   ngOnInit(): void {
@@ -86,25 +101,24 @@ export class TreeToolComponent implements OnInit {
     }
 
     this.loading = true;
-    this.metaEntityService.metaEntityMap$.subscribe((metaEntityMap) => {
+    this.metaEntitySub = this.metaEntityService.metaEntityMap$.subscribe((metaEntityMap) => {
       this.metaEntity = metaEntityMap.get(entityName) ?? null;
+      this.updateFilterMetadata();
       this.cdr.markForCheck();
     });
 
     const depth = this.treeTool?.initialDepth ?? 3;
     const treeType = this.treeTool?.treeType;
-    this.dataService.findRootTree(entityName, depth, treeType).subscribe({
+    this.treeSub = this.dataService.findRootTree(entityName, depth, treeType).subscribe({
       next: (treeResult) => {
-        if (Array.isArray(treeResult)) {
-          this.rootNodes = treeResult;
-        } else if (treeResult) {
-          this.rootNodes = [treeResult];
-        } else {
-          this.rootNodes = [];
-        }
+        const rawNodes = Array.isArray(treeResult)
+          ? treeResult
+          : (treeResult ? [treeResult] : []);
+        this.allRootNodes = this.sortNodesIfConfigured(rawNodes);
+        this.rootNodes = this.getFilteredRootNodes();
         this.loading = false;
         const expandDepth = this.treeTool?.initialExpandDepth ?? 1;
-        for (const root of this.rootNodes) {
+        for (const root of this.allRootNodes) {
           this.autoExpandInitialLevels(root, expandDepth);
         }
         if (this.treeTool?.masterDetail && this.rootNodes.length > 0) {
@@ -119,6 +133,134 @@ export class TreeToolComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.metaEntitySub?.unsubscribe();
+    this.treeSub?.unsubscribe();
+  }
+
+  onFilterChange(nextValue: string | null): void {
+    const normalized = nextValue != null && String(nextValue).trim().length > 0
+      ? String(nextValue)
+      : null;
+    if (normalized === this.selectedFilterValue) {
+      return;
+    }
+
+    const previousValue = this.selectedFilterValue;
+    const nextRootNodes = this.getFilteredRootNodes(normalized);
+
+    if (
+      this.treeTool?.masterDetail &&
+      this.selectedNode &&
+      this.detailMode === 'edit' &&
+      this.isDetailDirty() &&
+      !this.containsNodeById(nextRootNodes, this.selectedNode.id)
+    ) {
+      this.selectedFilterValue = normalized;
+      this.confirmDiscardUnsavedChanges().subscribe((discard) => {
+        if (discard) {
+          this.applyFilterState(nextRootNodes);
+        } else {
+          this.selectedFilterValue = previousValue;
+          this.cdr.detectChanges();
+        }
+      });
+      return;
+    }
+
+    this.selectedFilterValue = normalized;
+    this.applyFilterState(nextRootNodes);
+  }
+
+  private updateFilterMetadata(): void {
+    const filterAttrName = this.treeTool?.filterAttribute;
+    if (!filterAttrName || !this.metaEntity?.attributes) {
+      this.filterOptions = [];
+      this.filterLabel = 'Filter';
+      return;
+    }
+    const attr = this.metaEntity.attributes.find((a) => a.name === filterAttrName);
+    this.filterLabel = attr?.label || filterAttrName;
+    this.filterOptions = Array.isArray(attr?.enumeration)
+      ? attr.enumeration.filter((v) => v != null && String(v).trim().length > 0)
+      : [];
+  }
+
+  private sortNodesIfConfigured(nodes: any[]): any[] {
+    const orderByName = this.treeTool?.orderByName;
+    if (!orderByName || nodes.length <= 1) {
+      return nodes;
+    }
+    const isDesc = (this.treeTool?.orderByDir || 'ASC').toUpperCase() === 'DESC';
+    return [...nodes].sort((a, b) => {
+      const valA = this.getNestedValue(a, orderByName) ?? a?.[orderByName];
+      const valB = this.getNestedValue(b, orderByName) ?? b?.[orderByName];
+      if (valA == null && valB == null) return 0;
+      if (valA == null) return isDesc ? -1 : 1;
+      if (valB == null) return isDesc ? 1 : -1;
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return isDesc ? valB - valA : valA - valB;
+      }
+      const cmp = String(valA).localeCompare(String(valB), undefined, { sensitivity: 'base' });
+      return isDesc ? -cmp : cmp;
+    });
+  }
+
+  private getFilteredRootNodes(filterValue: string | null = this.selectedFilterValue): any[] {
+    const filterAttr = this.treeTool?.filterAttribute;
+    if (!filterAttr || !filterValue) {
+      return [...this.allRootNodes];
+    }
+    return this.allRootNodes.filter((node) => this.matchesFilterValue(node, filterAttr, filterValue));
+  }
+
+  private matchesFilterValue(node: any, filterAttr: string, filterValue: string): boolean {
+    const rawValue = this.getNestedValue(node, filterAttr) ?? node?.[filterAttr];
+    if (rawValue == null) {
+      return false;
+    }
+    const target = filterValue.trim().toLowerCase();
+    if (Array.isArray(rawValue)) {
+      return rawValue.some((item) => String(item).trim().toLowerCase() === target);
+    }
+    const tokens = String(rawValue)
+      .split(/[|,]/)
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length > 0);
+    return tokens.includes(target);
+  }
+
+  private applyFilterState(nextRootNodes: any[]): void {
+    this.rootNodes = nextRootNodes;
+    if (this.treeTool?.masterDetail) {
+      const selectedStillVisible = this.selectedNode && this.containsNodeById(this.rootNodes, this.selectedNode.id);
+      if (!selectedStillVisible) {
+        if (this.rootNodes.length > 0) {
+          this.doSelectNode(this.rootNodes[0]);
+        } else {
+          this.selectedNode = null;
+          this.detailCtx = null;
+          this.detailMode = 'view';
+          this.errorDetail = null;
+        }
+      }
+    }
+    this.cdr.markForCheck();
+  }
+
+  private containsNodeById(nodes: any[], id: string): boolean {
+    for (const node of nodes) {
+      if (node?.id === id) {
+        return true;
+      }
+      const children = this.getChildren(node);
+      if (children.length > 0 && this.containsNodeById(children, id)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   get metaEntityName(): string | undefined {
@@ -408,10 +550,15 @@ export class TreeToolComponent implements OnInit {
 
   private saveCompleted(response: SaveResponse): void {
     this.toastService.showSuccess("Save is successful");
-    if (this.selectedNode && response.entity) {
-      Object.assign(this.selectedNode, response.entity);
+    const savedNode = this.selectedNode;
+    if (savedNode && response.entity) {
+      Object.assign(savedNode, response.entity);
     }
-    this.loadDetail(this.selectedNode, "view");
+    this.allRootNodes = this.sortNodesIfConfigured(this.allRootNodes);
+    this.applyFilterState(this.getFilteredRootNodes());
+    if (this.selectedNode && this.selectedNode === savedNode) {
+      this.loadDetail(this.selectedNode, "view");
+    }
   }
 
   confirmDiscardUnsavedChanges(): Observable<boolean> {
@@ -502,7 +649,7 @@ export class TreeToolComponent implements OnInit {
   }
 
   getNodeConfig(node: any): TreeNodeTypeConfig | undefined {
-    const entityType = node['entityType'] || (node === this.rootNodes[0] ? this.metaEntityName : undefined);
+    const entityType = node['entityType'] || (this.allRootNodes.includes(node) ? this.metaEntityName : undefined);
     if (entityType && this.treeTool?.nodeTypes?.[entityType]) {
       return this.treeTool.nodeTypes[entityType];
     }

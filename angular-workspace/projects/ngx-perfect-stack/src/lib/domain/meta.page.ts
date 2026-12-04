@@ -268,6 +268,9 @@ export class TreeTool extends Tool {
   nodeTypes?: Record<string, TreeNodeTypeConfig>;
   masterDetail?: boolean;
   splitRatio?: number;
+  orderByName?: string;
+  orderByDir?: 'ASC' | 'DESC';
+  filterAttribute?: string;
 }
 
 export type TemplateLocationMap = {

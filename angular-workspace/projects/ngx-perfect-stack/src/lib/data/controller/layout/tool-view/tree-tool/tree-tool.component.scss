@@ -2,6 +2,11 @@
   width: 100%;
 }
 
+.ps-tree-filter-select {
+  width: auto;
+  min-width: 8rem;
+}
+
 .ps-tree-card {
   background-color: var(--bs-body-bg, #ffffff);
   border: 1px solid var(--bs-border-color, #dee2e6);

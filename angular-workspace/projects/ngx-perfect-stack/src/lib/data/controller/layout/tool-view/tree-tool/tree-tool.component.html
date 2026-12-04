@@ -21,29 +21,67 @@
       </div>
     }
 
-    @if (!loading && !error && rootNodes.length > 0) {
+    @if (!loading && !error && allRootNodes.length > 0) {
+      <ng-template #treeToolbar>
+        <div class="ps-tree-toolbar mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          @if (hasFilterControl) {
+            <div class="ps-tree-filter d-flex align-items-center gap-2">
+              <label class="form-label mb-0 small text-muted text-nowrap" [for]="filterSelectId">
+                {{ filterLabel }}:
+              </label>
+              <select
+                [id]="filterSelectId"
+                class="form-select form-select-sm ps-tree-filter-select"
+                [ngModel]="selectedFilterValue"
+                (ngModelChange)="onFilterChange($event)"
+                [ngModelOptions]="{standalone: true}"
+                [attr.aria-label]="'Filter by ' + filterLabel"
+                [attr.data-testid]="'tree-filter-select'">
+                <option [ngValue]="null">All</option>
+                @for (opt of filterOptions; track opt) {
+                  <option [ngValue]="opt">{{ opt }}</option>
+                }
+              </select>
+            </div>
+          }
+          <div class="d-flex align-items-center gap-2 ms-auto">
+            <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center text-nowrap" (click)="expandAll()">
+              <span class="material-symbols-outlined fs-6 me-1">unfold_more</span>
+              Expand All
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center text-nowrap" (click)="collapseAll()">
+              <span class="material-symbols-outlined fs-6 me-1">unfold_less</span>
+              Collapse All
+            </button>
+          </div>
+        </div>
+      </ng-template>
+
       @if (treeTool?.masterDetail) {
         <div class="row g-3 ps-tree-master-detail-row">
           <!-- Left: Tree Panel -->
           <div [class]="getMasterColumnClass()">
-            <div class="ps-tree-toolbar mb-2 d-flex justify-content-end gap-2">
-              <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center" (click)="expandAll()">
-                <span class="material-symbols-outlined fs-6 me-1">unfold_more</span>
-                Expand All
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center" (click)="collapseAll()">
-                <span class="material-symbols-outlined fs-6 me-1">unfold_less</span>
-                Collapse All
-              </button>
-            </div>
+            <ng-template [ngTemplateOutlet]="treeToolbar" />
 
             <div class="ps-tree-card card p-3 shadow-sm">
-              <ul ngTree #tree="ngTree" class="ps-tree-root list-unstyled mb-0">
-                <ng-template
-                  [ngTemplateOutlet]="treeNodes"
-                  [ngTemplateOutletContext]="{nodes: rootNodes, parent: tree}"
-                />
-              </ul>
+              @if (rootNodes.length > 0) {
+                <ul ngTree #tree="ngTree" class="ps-tree-root list-unstyled mb-0">
+                  <ng-template
+                    [ngTemplateOutlet]="treeNodes"
+                    [ngTemplateOutletContext]="{nodes: rootNodes, parent: tree}"
+                  />
+                </ul>
+              } @else {
+                <div class="p-4 text-center text-muted" data-testid="tree-filter-empty">
+                  <span class="material-symbols-outlined fs-3 d-block mb-2">filter_alt_off</span>
+                  <div class="mb-2">No matching items found.</div>
+                  @if (selectedFilterValue) {
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="onFilterChange(null)" data-testid="tree-filter-clear-btn">
+                      Show all
+                    </button>
+                  }
+                </div>
+              }
             </div>
           </div>
 
@@ -144,24 +182,27 @@
         </div>
       } @else {
         <!-- Single Column Mode (Backward Compatible) -->
-        <div class="ps-tree-toolbar mb-3 d-flex justify-content-end gap-2">
-          <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center" (click)="expandAll()">
-            <span class="material-symbols-outlined fs-6 me-1">unfold_more</span>
-            Expand All
-          </button>
-          <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center" (click)="collapseAll()">
-            <span class="material-symbols-outlined fs-6 me-1">unfold_less</span>
-            Collapse All
-          </button>
-        </div>
+        <ng-template [ngTemplateOutlet]="treeToolbar" />
 
         <div class="ps-tree-card card p-3 shadow-sm">
-          <ul ngTree #tree="ngTree" class="ps-tree-root list-unstyled mb-0">
-            <ng-template
-              [ngTemplateOutlet]="treeNodes"
-              [ngTemplateOutletContext]="{nodes: rootNodes, parent: tree}"
-            />
-          </ul>
+          @if (rootNodes.length > 0) {
+            <ul ngTree #tree="ngTree" class="ps-tree-root list-unstyled mb-0">
+              <ng-template
+                [ngTemplateOutlet]="treeNodes"
+                [ngTemplateOutletContext]="{nodes: rootNodes, parent: tree}"
+              />
+            </ul>
+          } @else {
+            <div class="p-4 text-center text-muted" data-testid="tree-filter-empty">
+              <span class="material-symbols-outlined fs-3 d-block mb-2">filter_alt_off</span>
+              <div class="mb-2">No matching items found.</div>
+              @if (selectedFilterValue) {
+                <button type="button" class="btn btn-sm btn-outline-primary" (click)="onFilterChange(null)" data-testid="tree-filter-clear-btn">
+                  Show all
+                </button>
+              }
+            </div>
+          }
         </div>
       }
 
@@ -233,7 +274,7 @@
       </ng-template>
     }
 
-    @if (!loading && !error && rootNodes.length === 0) {
+    @if (!loading && !error && allRootNodes.length === 0) {
       <div class="p-4 text-center text-muted">
         <span class="material-symbols-outlined fs-2 d-block mb-2">account_tree</span>
         <span>No tree data available.</span>
