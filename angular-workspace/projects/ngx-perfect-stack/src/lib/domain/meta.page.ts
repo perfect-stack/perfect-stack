@@ -307,6 +307,10 @@ export class Template {
   route?: string;
   visible?: boolean; // Dynamically display/hide this template (true by default)
   displayOnly?: boolean; // When true, renders the template in view-only mode even on edit pages
+  selectionMode?: 'multiple'; // Enables multi-row toggle selection for filtering
+  channel?: string; // Optional EventService channel for table selection/filter actions
+  filterLabelAttribute?: string; // Optional attribute name used to label selected row chips
+  filterEmptyText?: string; // Optional status text shown when no rows are selected
 }
 
 export enum TemplateShowSideHeadingsType {

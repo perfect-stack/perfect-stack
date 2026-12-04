@@ -5,6 +5,8 @@ import { FormContext } from '../../../../data/data-edit/form-service/form.servic
 import { CellAttribute } from '../../../../meta/page/meta-page-service/meta-page.service';
 import { UntypedFormGroup } from '@angular/forms';
 
+export type MediaImageStatus = 'available' | 'pending_identification' | 'human_redacted' | 'error';
+
 /**
  * Minimum data contract required by media UI controls (e.g. MediaGallery, Media).
  */
@@ -18,6 +20,10 @@ export interface MediaItem {
   title?: string;
   comments?: string;
   mimeType?: string;
+  /** Visibility/processing state controlling whether the image can be displayed */
+  status?: MediaImageStatus;
+  /** Optional message to display when status blocks image display */
+  statusMessage?: string;
   /** Original entity or custom payload from downstream application */
   data?: any;
 }
@@ -44,6 +50,11 @@ export interface MediaCardFooterInputs {
  * data and resolve URLs for media UI controls.
  */
 export interface MediaDataProvider {
+  /**
+   * Optional stream prompting media controls to reset to page 1 and reload when filters change.
+   */
+  filterChanges$?: Observable<FormContext | null | void>;
+
   /**
    * Fetches paginated or full list of media items.
    */

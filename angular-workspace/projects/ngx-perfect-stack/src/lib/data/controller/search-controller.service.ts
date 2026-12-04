@@ -42,11 +42,13 @@ export class SearchControllerService implements ActionListener, PropertyListProv
 
   onAction(ctx: FormContext, channel: string, action: string): void {
     console.log(`SearchControllerService: onAction: "${action}" for channel "${channel}", our channel is "${this.channel}"`);
-    console.log(` - criteria form ${this.criteria}`)
-    console.log(` - query ${this.query}`)
-    console.log(` - results form ${this.results}`)
+    if (channel !== '*' && (this.channel || channel) && channel !== this.channel) {
+      return;
+    }
+    console.log(` - criteria form ${this.criteria}`);
+    console.log(` - query ${this.query}`);
+    console.log(` - results form ${this.results}`);
 
-    // filter by channel here???
     this.search(ctx);
   }
 

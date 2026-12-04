@@ -212,6 +212,10 @@ export class Template {
   navigation?: TemplateNavigationType;
   route?: string;
   displayOnly?: boolean;
+  selectionMode?: 'multiple';
+  channel?: string;
+  filterLabelAttribute?: string;
+  filterEmptyText?: string;
 }
 
 export enum TemplateNavigationType {

@@ -62,17 +62,27 @@
           <div class="gallery-card border rounded overflow-hidden shadow-sm bg-white" [attr.data-testid]="'gallery-item-' + item.index">
             <div
               class="image-wrapper d-flex align-items-center justify-content-center bg-light"
-              [class.is-clickable]="!item.isLoading && item.imageSrc && !item.hasError"
+              [class.is-clickable]="item.status === 'available' && !item.isLoading && item.imageSrc && !item.hasError"
+              [class.is-human-redacted]="item.status === 'human_redacted'"
+              [class.is-pending-identification]="item.status === 'pending_identification'"
               (click)="openLightbox(item)">
-              @if (item.isLoading) {
+              @if (item.status === 'human_redacted') {
+                <div class="media-status-overlay media-status-redacted text-center px-3" [attr.data-testid]="'gallery-item-redacted-' + item.index">
+                  <span class="material-symbols-outlined d-block mb-1" style="font-size: 36px;">visibility_off</span>
+                  <div class="small fw-medium">{{ item.statusMessage || 'Human sightings are redacted' }}</div>
+                </div>
+              } @else if (item.status === 'pending_identification') {
+                <div class="media-status-overlay media-status-pending text-center px-3" [attr.data-testid]="'gallery-item-pending-' + item.index">
+                  <span class="material-symbols-outlined d-block mb-1" style="font-size: 36px;">schedule</span>
+                  <div class="small fw-medium">{{ item.statusMessage || 'Identification pending' }}</div>
+                </div>
+              } @else if (item.isLoading) {
                 <div class="spinner-border spinner-border-sm text-secondary" role="status">
                   <span class="visually-hidden">Loading...</span>
                 </div>
-              }
-              @if (!item.isLoading && item.imageSrc) {
+              } @else if (item.imageSrc) {
                 <img [src]="item.imageSrc" [alt]="item.originalFilename || 'Media item'" class="gallery-image" />
-              }
-              @if (!item.isLoading && (!item.imageSrc || item.hasError)) {
+              } @else {
                 <span class="material-symbols-outlined text-secondary" style="font-size: 40px;">broken_image</span>
               }
 

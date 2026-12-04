@@ -31,6 +31,7 @@ import { NgxPerfectStackConfig, STACK_CONFIG } from '../../../../../ngx-perfect-
 import {
   MEDIA_DATA_PROVIDERS,
   MediaDataProvider,
+  MediaImageStatus,
   MediaItem,
   MediaPageQuery,
   MediaPageResult
@@ -45,6 +46,8 @@ export interface GalleryItem {
   comments?: string;
   mimeType?: string;
   imageSrc: SafeUrl | string | null;
+  status: MediaImageStatus;
+  statusMessage?: string;
   isLoading: boolean;
   hasError: boolean;
   index: number;
@@ -117,6 +120,7 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
 
   private destroy$ = new Subject<void>();
   private formChangesSub?: Subscription;
+  private providerFilterSub?: Subscription;
   private pageSubscriptions = new Subscription();
   private imageCache = new Map<string, { safeUrl: SafeUrl | string; rawUrl?: string }>();
 
@@ -152,6 +156,7 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
       });
 
     this.subscribeToFormChanges();
+    this.subscribeToProviderFilterChanges();
     this.loadPage(1);
   }
 
@@ -161,6 +166,9 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
     }
     if (changes['cell'] || changes['formGroup'] || changes['ctx']) {
       this.subscribeToFormChanges();
+      if (changes['cell'] || changes['ctx']) {
+        this.subscribeToProviderFilterChanges();
+      }
       this.loadPage(this.pageNumber);
     }
   }
@@ -169,6 +177,7 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
     this.destroy$.next();
     this.destroy$.complete();
     this.formChangesSub?.unsubscribe();
+    this.providerFilterSub?.unsubscribe();
     this.pageSubscriptions.unsubscribe();
 
     // Revoke all cached object URLs to release memory
@@ -205,6 +214,20 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
         .pipe(takeUntil(this.destroy$))
         .subscribe(() => {
           this.loadPage(this.pageNumber);
+        });
+    }
+  }
+
+  private subscribeToProviderFilterChanges(): void {
+    this.providerFilterSub?.unsubscribe();
+    const provider = this.getProvider();
+    if (provider?.filterChanges$) {
+      this.providerFilterSub = provider.filterChanges$
+        .pipe(takeUntil(this.destroy$))
+        .subscribe((targetCtx) => {
+          if (!targetCtx || !this.ctx || targetCtx === this.ctx) {
+            this.loadPage(1);
+          }
         });
     }
   }
@@ -348,6 +371,8 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
 
         this.pageItems = items.map((item, i) => {
           const pathOrUrl = item.path || item.url || '';
+          const status: MediaImageStatus = item.status ?? 'available';
+          const isBlocked = status === 'human_redacted' || status === 'pending_identification';
           const galleryItem: GalleryItem = {
             id: item.id,
             path: pathOrUrl,
@@ -355,8 +380,10 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
             comments: item.comments,
             mimeType: item.mimeType,
             imageSrc: null,
-            isLoading: !!pathOrUrl,
-            hasError: false,
+            status,
+            statusMessage: item.statusMessage,
+            isLoading: !isBlocked && status !== 'error' && !!pathOrUrl,
+            hasError: status === 'error',
             index: start + i,
             data: item.data
           };
@@ -367,7 +394,21 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
         this.pageItems.forEach((galleryItem, idx) => {
           const rawItem = items[idx];
           const cacheKey = rawItem.path || rawItem.url || (rawItem.id != null ? String(rawItem.id) : null);
-          if (!cacheKey) {
+          if (galleryItem.status === 'human_redacted' || galleryItem.status === 'pending_identification') {
+            if (cacheKey && this.imageCache.has(cacheKey)) {
+              const stale = this.imageCache.get(cacheKey);
+              if (stale?.rawUrl) {
+                URL.revokeObjectURL(stale.rawUrl);
+              }
+              this.imageCache.delete(cacheKey);
+            }
+            galleryItem.imageSrc = null;
+            galleryItem.isLoading = false;
+            galleryItem.hasError = false;
+            return;
+          }
+
+          if (galleryItem.status === 'error' || !cacheKey) {
             galleryItem.isLoading = false;
             return;
           }
@@ -403,15 +444,31 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
     if (provider.resolveUrl) {
       const resolveSub = provider.resolveUrl(rawItem, this.ctx, this.cell).subscribe({
         next: (resolvedUrl: SafeUrl | string) => {
-          this.imageCache.set(cacheKey, { safeUrl: resolvedUrl });
-          galleryItem.imageSrc = resolvedUrl;
+          if (resolvedUrl) {
+            this.imageCache.set(cacheKey, { safeUrl: resolvedUrl });
+            galleryItem.imageSrc = resolvedUrl;
+            galleryItem.status = 'available';
+            galleryItem.hasError = false;
+          } else {
+            galleryItem.imageSrc = null;
+            galleryItem.status = 'error';
+            galleryItem.hasError = true;
+          }
           galleryItem.isLoading = false;
           this.cdr.detectChanges();
         },
         error: (err) => {
-          console.error(`[MediaGalleryControl] Failed to resolve media URL for ${cacheKey}:`, err);
           galleryItem.isLoading = false;
-          galleryItem.hasError = true;
+          if (err?.mediaStatus === 'human_redacted' || err?.mediaStatus === 'pending_identification') {
+            galleryItem.status = err.mediaStatus;
+            galleryItem.statusMessage = err.mediaStatusMessage;
+            galleryItem.hasError = false;
+            galleryItem.imageSrc = null;
+          } else {
+            console.error(`[MediaGalleryControl] Failed to resolve media URL for ${cacheKey}:`, err);
+            galleryItem.status = 'error';
+            galleryItem.hasError = true;
+          }
           this.cdr.detectChanges();
         }
       });
@@ -419,10 +476,12 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
     } else if (rawItem.url) {
       this.imageCache.set(cacheKey, { safeUrl: rawItem.url });
       galleryItem.imageSrc = rawItem.url;
+      galleryItem.status = 'available';
       galleryItem.isLoading = false;
       this.cdr.detectChanges();
     } else {
       galleryItem.isLoading = false;
+      galleryItem.status = 'error';
       galleryItem.hasError = true;
       this.cdr.detectChanges();
     }
@@ -448,7 +507,12 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
   }
 
   openLightbox(item: GalleryItem): void {
-    if (!item.imageSrc || item.hasError || !this.lightboxModalRef) {
+    if (
+      item.status !== 'available' ||
+      !item.imageSrc ||
+      item.hasError ||
+      !this.lightboxModalRef
+    ) {
       return;
     }
     this.activeLightboxItem = item;

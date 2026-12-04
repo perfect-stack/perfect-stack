@@ -9,10 +9,63 @@
         {{formGroup.controls['resultsSummary'].value}}
       </div>
     }
+    @if (isSelectionEnabled && attributes.length > 0) {
+      <div class="table-filter-bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-2 border rounded"
+           [class.is-filtered]="hasSelection"
+           [attr.data-testid]="'table-filter-bar'">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="material-symbols-outlined table-filter-icon"
+                [class.text-primary]="hasSelection"
+                [class.text-secondary]="!hasSelection">filter_alt</span>
+          @if (!hasSelection) {
+            <span class="small text-muted" [attr.data-testid]="'table-filter-status'">
+              {{filterEmptyMessage}}
+            </span>
+          } @else {
+            <span class="small fw-medium" [attr.data-testid]="'table-filter-status'">
+              Filtered by ({{selectedRowCount}}):
+            </span>
+            @for (selected of selectedRowSummaries; track selected.key) {
+              <span class="badge rounded-pill text-bg-primary d-inline-flex align-items-center gap-1 table-filter-chip"
+                    [attr.data-testid]="'table-filter-chip-' + $index">
+                <span>{{selected.label}}</span>
+                <button type="button"
+                        class="btn-close btn-close-white table-filter-chip-remove"
+                        aria-label="Remove filter"
+                        (click)="deselectRowKey(selected.key, $event)"
+                        [attr.data-testid]="'table-filter-chip-remove-' + $index"></button>
+              </span>
+            }
+          }
+        </div>
+        <button type="button"
+                class="btn btn-sm d-inline-flex align-items-center gap-1"
+                [class.btn-outline-primary]="hasSelection"
+                [class.btn-outline-secondary]="!hasSelection"
+                [disabled]="!hasSelection"
+                (click)="resetSelection()"
+                [attr.data-testid]="'table-filter-reset-btn'">
+          <span class="material-symbols-outlined table-filter-reset-icon">filter_alt_off</span>
+          <span>Reset filter</span>
+        </button>
+      </div>
+    }
     <table class="table" [ngClass]="getStyleClasses()" [attr.data-testid]="'table-' + (template?.binding || 'data')">
       <thead>
         @if (cells) {
           <tr>
+            @if (isSelectionEnabled) {
+              <th class="table-selection-col">
+                <input type="checkbox"
+                       class="form-check-input"
+                       [checked]="allRowsSelected"
+                       [indeterminate]="someRowsSelected"
+                       (click)="$event.stopPropagation()"
+                       (change)="toggleSelectAll()"
+                       aria-label="Select all rows"
+                       [attr.data-testid]="'table-select-all'" />
+              </th>
+            }
             @for (nextCell of cells[0]; track nextCell) {
               <th>
                 @if (nextCell.attribute) {
@@ -36,7 +89,21 @@
       </thead>
       <tbody>
         @for (group of attributes.controls; track trackByRow($index, group); let i = $index) {
-          <tr class="align-middle" (click)="onRowClicked(i)" [attr.data-testid]="'table-row-' + i">
+          <tr class="align-middle"
+              [class.table-selectable-row]="isSelectionEnabled"
+              [class.table-primary]="isRowSelected(i)"
+              (click)="onRowClicked(i)"
+              [attr.data-testid]="'table-row-' + i">
+            @if (isSelectionEnabled) {
+              <td class="table-selection-col" (click)="$event.stopPropagation()">
+                <input type="checkbox"
+                       class="form-check-input"
+                       [checked]="isRowSelected(i)"
+                       (change)="toggleRowSelection(i)"
+                       [attr.aria-label]="'Toggle filter for row ' + i"
+                       [attr.data-testid]="'table-row-checkbox-' + i" />
+              </td>
+            }
             @for (nextCell of cells[0]; track nextCell) {
               <td [ngStyle]="{'width': getCellWidth(nextCell) }">
                 @if (nextCell.attribute || nextCell.tool) {

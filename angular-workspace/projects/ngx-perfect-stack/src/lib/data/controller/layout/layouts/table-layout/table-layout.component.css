@@ -26,3 +26,42 @@
 .no-items-title {
   color: #101828;
 }
+
+.table-filter-bar {
+  background-color: #f8fafc;
+}
+
+.table-filter-bar.is-filtered {
+  background-color: #eff6ff;
+  border-color: #bfdbfe !important;
+}
+
+.table-filter-icon {
+  font-size: 18px;
+}
+
+.table-filter-reset-icon {
+  font-size: 16px;
+}
+
+.table-filter-chip {
+  font-weight: 500;
+  padding: 0.35em 0.65em;
+}
+
+.table-filter-chip-remove {
+  font-size: 0.6rem;
+}
+
+.table-selection-col {
+  width: 36px;
+  text-align: center;
+}
+
+.table-selectable-row {
+  cursor: pointer;
+}
+
+.table-selectable-row .form-check-input {
+  cursor: pointer;
+}

@@ -30,6 +30,28 @@
   cursor: pointer;
 }
 
+.image-wrapper.is-human-redacted {
+  background-color: #000000 !important;
+  color: #f1f5f9;
+  cursor: default;
+}
+
+.image-wrapper.is-pending-identification {
+  background-color: #eef2f6 !important;
+  color: #475569;
+  cursor: default;
+}
+
+.media-status-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
 .gallery-image {
   width: 100%;
   height: 100%;

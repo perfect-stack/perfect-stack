@@ -41,7 +41,11 @@ import { MetaMenuModule } from './meta/meta-menu/meta-menu.module';
 import { MetaPageModule } from './meta/meta-page/meta-page.module';
 import { MetaRoleModule } from './meta/meta-role/meta-role.module';
 import { MediaRepositoryModule } from './media/media-repository.module';
-import { MediaRepositoryService } from './media/media-repository.service';
+import {
+  MediaAccessAction,
+  MediaAccessValidator,
+  MediaRepositoryService,
+} from './media/media-repository.service';
 import { MigrateModule } from './migrate/mirgrate.module';
 import { RuleModule } from './data/rule/rule.module';
 import { SettingsModule } from './settings/settings.module';
@@ -117,7 +121,12 @@ export { MigrateModule };
 export { OrmModule, OrmService };
 export { TypeaheadModule, TypeaheadService };
 
-export { MediaRepositoryModule, MediaRepositoryService };
+export {
+  MediaAccessAction,
+  MediaAccessValidator,
+  MediaRepositoryModule,
+  MediaRepositoryService,
+};
 export { MetaEntityModule, MetaEntityService };
 export { MetaMenuModule };
 export { MetaPageModule };

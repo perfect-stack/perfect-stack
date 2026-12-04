@@ -10,11 +10,19 @@ export enum MediaRepositoryType {
     s3 = 's3',
 }
 
+export type MediaAccessAction = 'locate' | 'download';
+
+export type MediaAccessValidator = (
+    filePath: string,
+    action: MediaAccessAction,
+) => Promise<void> | void;
+
 @Injectable()
 export class MediaRepositoryService {
     private readonly logger = new Logger(MediaRepositoryService.name);
 
     mediaRepository: MediaRepositoryInterface;
+    private accessValidator?: MediaAccessValidator;
 
     constructor(
         protected configService: ConfigService,
@@ -37,15 +45,25 @@ export class MediaRepositoryService {
         this.logger.log(`MEDIA_REPOSITORY = ${repoType}`);
     }
 
+    registerAccessValidator(validator?: MediaAccessValidator): void {
+        this.accessValidator = validator;
+    }
+
     async fileExists(filePath: string): Promise<boolean> {
         return this.mediaRepository.fileExists(filePath);
     }
 
     async locateFile(filePath: string): Promise<string> {
+        if (this.accessValidator) {
+            await this.accessValidator(filePath, 'locate');
+        }
         return this.mediaRepository.locateFile(filePath);
     }
 
     async downloadFile(filePath: string): Promise<Buffer | string> {
+        if (this.accessValidator) {
+            await this.accessValidator(filePath, 'download');
+        }
         return this.mediaRepository.downloadFile(filePath);
     }
 

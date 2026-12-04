@@ -11,7 +11,7 @@ import { FormService } from '../../../../data-edit/form-service/form.service';
 import { FormGroupService } from '../../../../data-edit/form-service/form-group.service';
 import { DefaultMediaDataProvider } from '../default-media-data-provider.service';
 import { MediaDataProvider, MediaPageQuery } from '../media-data-provider';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
 import { NgbPaginationModule, NgbPopoverModule } from '@ng-bootstrap/ng-bootstrap';
 
@@ -27,9 +27,12 @@ class TestCardFooterComponent {
 
 class MockCustomMediaProvider implements MediaDataProvider {
   lastQuery: MediaPageQuery | null = null;
+  loadCount = 0;
+  filterChanges$ = new Subject<any>();
 
   loadMedia(ctx: any, cell: any, query: MediaPageQuery, formGroup: any) {
     this.lastQuery = query;
+    this.loadCount++;
     return of({
       totalCount: 15,
       items: [
@@ -129,6 +132,45 @@ describe('MediaGalleryControlComponent', () => {
     expect(mockCustomProvider.lastQuery).toEqual({ pageNumber: 3, pageSize: 4 });
   });
 
+  it('should reset to page 1 and reload media when provider.filterChanges$ emits for matching ctx or null', () => {
+    const activeCtx = { id: 'ev-1' } as any;
+    const otherCtx = { id: 'ev-2' } as any;
+    component.ctx = activeCtx;
+    component.cell = {
+      width: '12',
+      height: '4',
+      media_cols: '2',
+      media_rows: '2',
+      dataProvider: 'CustomTestMediaProvider',
+    };
+
+    fixture.detectChanges();
+    const initialLoadCount = mockCustomProvider.loadCount;
+
+    component.loadPage(2);
+    expect(component.pageNumber).toBe(2);
+    expect(mockCustomProvider.lastQuery).toEqual({ pageNumber: 2, pageSize: 4 });
+    const countAtPage2 = mockCustomProvider.loadCount;
+    expect(countAtPage2).toBe(initialLoadCount + 1);
+
+    // Different FormContext should be ignored
+    mockCustomProvider.filterChanges$.next(otherCtx);
+    expect(component.pageNumber).toBe(2);
+    expect(mockCustomProvider.loadCount).toBe(countAtPage2);
+
+    // Matching FormContext resets to page 1 and reloads
+    mockCustomProvider.filterChanges$.next(activeCtx);
+    expect(component.pageNumber).toBe(1);
+    expect(mockCustomProvider.lastQuery).toEqual({ pageNumber: 1, pageSize: 4 });
+    expect(mockCustomProvider.loadCount).toBe(countAtPage2 + 1);
+
+    // Null emission (wildcard) also resets to page 1 and reloads
+    component.loadPage(3);
+    mockCustomProvider.filterChanges$.next(null);
+    expect(component.pageNumber).toBe(1);
+    expect(mockCustomProvider.lastQuery).toEqual({ pageNumber: 1, pageSize: 4 });
+  });
+
   it('should render custom cardFooterComponent when supplied on cell.componentData', () => {
     component.mode = 'view';
     component.cell = {
@@ -148,5 +190,87 @@ describe('MediaGalleryControlComponent', () => {
     expect(footers.length).toBe(2);
     expect(footers[0].textContent).toContain('item-1 - view');
     expect(footers[1].textContent).toContain('item-2 - view');
+  });
+
+  it('should render blacked-out human_redacted card and pending_identification card without calling resolveUrl or opening lightbox', () => {
+    const resolveSpy = jasmine.createSpy('resolveUrl').and.returnValue(of('https://should-not-be-used.jpg'));
+    const statusProvider: MediaDataProvider = {
+      loadMedia: () =>
+        of({
+          totalCount: 3,
+          items: [
+            {
+              id: 'm-human',
+              path: 'ev-1/m-human.jpg',
+              status: 'human_redacted',
+              statusMessage: 'Human sightings are redacted',
+            },
+            {
+              id: 'm-pending',
+              path: 'ev-1/m-pending.jpg',
+              status: 'pending_identification',
+              statusMessage: 'Identification pending',
+            },
+            {
+              id: 'm-ok',
+              url: 'https://example.com/kiwi.jpg',
+              status: 'available',
+            },
+          ],
+        }),
+      resolveUrl: resolveSpy,
+    };
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      declarations: [MediaGalleryControlComponent],
+      imports: [NgbPaginationModule, NgbPopoverModule],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        DefaultMediaDataProvider,
+        { provide: STACK_CONFIG, useValue: { apiUrl: 'http://test' } },
+        { provide: MetaEntityService, useValue: { metaEntityMap$: of(new Map()) } },
+        { provide: MetaPageService, useValue: { metaPageMap$: of(new Map()) } },
+        { provide: FormService, useValue: {} },
+        { provide: FormGroupService, useValue: {} },
+        { provide: 'StatusTestMediaProvider', useValue: statusProvider },
+      ],
+    });
+
+    const localFixture = TestBed.createComponent(MediaGalleryControlComponent);
+    const localComponent = localFixture.componentInstance;
+    localComponent.mode = 'view';
+    localComponent.cell = {
+      width: '12',
+      height: '4',
+      media_cols: '3',
+      media_rows: '1',
+      dataProvider: 'StatusTestMediaProvider',
+    };
+    localFixture.detectChanges();
+
+    expect(resolveSpy).toHaveBeenCalledTimes(1);
+    expect(resolveSpy.calls.mostRecent().args[0].id).toBe('m-ok');
+
+    const redactedOverlay = localFixture.nativeElement.querySelector('[data-testid="gallery-item-redacted-0"]');
+    expect(redactedOverlay).not.toBeNull();
+    expect(redactedOverlay.textContent).toContain('Human sightings are redacted');
+    expect(redactedOverlay.closest('.image-wrapper')?.classList.contains('is-human-redacted')).toBe(true);
+    expect(redactedOverlay.closest('.image-wrapper')?.classList.contains('is-clickable')).toBe(false);
+
+    const pendingOverlay = localFixture.nativeElement.querySelector('[data-testid="gallery-item-pending-1"]');
+    expect(pendingOverlay).not.toBeNull();
+    expect(pendingOverlay.textContent).toContain('Identification pending');
+    expect(pendingOverlay.closest('.image-wrapper')?.classList.contains('is-pending-identification')).toBe(true);
+    expect(pendingOverlay.closest('.image-wrapper')?.classList.contains('is-clickable')).toBe(false);
+
+    const images = localFixture.nativeElement.querySelectorAll('img.gallery-image');
+    expect(images.length).toBe(1);
+
+    localComponent.openLightbox(localComponent.pageItems[0]);
+    expect(localComponent.activeLightboxItem).toBeNull();
+    localComponent.openLightbox(localComponent.pageItems[1]);
+    expect(localComponent.activeLightboxItem).toBeNull();
   });
 });

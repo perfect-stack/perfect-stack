@@ -1,13 +1,19 @@
 import { Inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
-import { map, Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, map, Observable, of, switchMap, throwError } from 'rxjs';
 import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { FormContext } from '../../../../data/data-edit/form-service/form.service';
 import { CellAttribute } from '../../../../meta/page/meta-page-service/meta-page.service';
 import { NgxPerfectStackConfig, STACK_CONFIG } from '../../../../ngx-perfect-stack-config';
 import { withDIY } from '../../../../authentication/auth-interceptor';
-import { MediaDataProvider, MediaItem, MediaPageQuery, MediaPageResult } from './media-data-provider';
+import {
+  MediaDataProvider,
+  MediaImageStatus,
+  MediaItem,
+  MediaPageQuery,
+  MediaPageResult
+} from './media-data-provider';
 
 /**
  * Default MediaDataProvider implementation.
@@ -74,6 +80,13 @@ export class DefaultMediaDataProvider implements MediaDataProvider {
     ctx: FormContext | null,
     cell: CellAttribute
   ): Observable<SafeUrl | string> {
+    if (item.status === 'human_redacted' || item.status === 'pending_identification') {
+      const blockedErr: any = new Error(item.statusMessage || item.status);
+      blockedErr.mediaStatus = item.status;
+      blockedErr.mediaStatusMessage = item.statusMessage;
+      return throwError(() => blockedErr);
+    }
+
     const path = item.path || item.url;
     if (!path) {
       return throwError(() => new Error('[DefaultMediaDataProvider] No path or url available for item'));
@@ -100,7 +113,43 @@ export class DefaultMediaDataProvider implements MediaDataProvider {
             return this.sanitizer.bypassSecurityTrustUrl(rawUrl);
           })
         );
+      }),
+      catchError((err: unknown) => {
+        const enriched = this.enrichBlockedMediaError(err);
+        return throwError(() => enriched);
       })
     );
+  }
+
+  private enrichBlockedMediaError(err: unknown): any {
+    if (err instanceof HttpErrorResponse && err.status === 403) {
+      let payload: any = err.error;
+      if (typeof payload === 'string') {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          payload = null;
+        }
+      }
+      const code = payload?.code;
+      let mediaStatus: MediaImageStatus | undefined;
+      let defaultMessage: string | undefined;
+      if (code === 'HUMAN_REDACTED') {
+        mediaStatus = 'human_redacted';
+        defaultMessage = 'Human sightings are redacted';
+      } else if (code === 'IDENTIFICATION_PENDING') {
+        mediaStatus = 'pending_identification';
+        defaultMessage = 'Identification pending';
+      }
+      if (mediaStatus) {
+        return Object.assign(new Error(payload?.message || defaultMessage), {
+          cause: err,
+          status: 403,
+          mediaStatus,
+          mediaStatusMessage: payload?.message || defaultMessage,
+        });
+      }
+    }
+    return err;
   }
 }

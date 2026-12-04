@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, OnChanges, OnDestroy, OnInit, Optional, SimpleChanges } from '@angular/core';
 import { Observable, of, Subscription, switchMap } from 'rxjs';
 import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -9,6 +9,12 @@ import { MetaEntityService } from '../../../../../meta/entity/meta-entity-servic
 import { FormContext, FormService } from '../../../../data-edit/form-service/form.service';
 import { FormGroupService } from '../../../../data-edit/form-service/form-group.service';
 import { DebugService } from '../../../../../utils/debug/debug.service';
+import { EventService } from '../../../../../event/event.service';
+
+export interface TableSelectedRowSummary {
+  key: string;
+  label: string;
+}
 
 @Component({
   selector: 'lib-table-layout',
@@ -41,15 +47,20 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
   metaEntityMap: Map<string, MetaEntity>;
   metaPageMap: Map<string, MetaPage>;
 
+  selectedRowKeys = new Set<string>();
+
   private formArraySub: Subscription | null = null;
   private formGroupSub: Subscription | null = null;
+  private prunePending = false;
+  private destroyed = false;
 
   constructor(protected readonly metaEntityService: MetaEntityService,
               protected readonly debugService: DebugService,
               protected readonly router: Router,
               protected readonly formService: FormService,
               protected readonly formGroupService: FormGroupService,
-              protected readonly cdr: ChangeDetectorRef) { }
+              protected readonly cdr: ChangeDetectorRef,
+              @Optional() protected readonly eventService?: EventService) { }
 
   ngOnInit(): void {
     this.updateTable();
@@ -58,6 +69,9 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['ctx'] || changes['template']) {
+      this.selectedRowKeys.clear();
+    }
     this.updateTable();
     if (changes['template'] || !this.cells$) {
       this.updateCells$();
@@ -66,6 +80,7 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.formArraySub?.unsubscribe();
     this.formGroupSub?.unsubscribe();
   }
@@ -77,6 +92,7 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
     if (this.attributes) {
       this.formArraySub = this.attributes.valueChanges.subscribe(() => {
         this.sortAttributesIfConfigured();
+        this.schedulePruneMissingSelections();
         this.cdr.markForCheck();
         this.cdr.detectChanges();
       });
@@ -85,6 +101,7 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
     if (this.formGroup) {
       this.formGroupSub = this.formGroup.valueChanges.subscribe(() => {
         this.sortAttributesIfConfigured();
+        this.schedulePruneMissingSelections();
         this.cdr.markForCheck();
         this.cdr.detectChanges();
       });
@@ -96,6 +113,220 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
       return 'view';
     }
     return this.mode ? this.mode : (this.ctx?.mode ?? null);
+  }
+
+  get isSelectionEnabled(): boolean {
+    return this.template?.selectionMode === 'multiple';
+  }
+
+  get hasSelection(): boolean {
+    return this.selectedRowKeys.size > 0;
+  }
+
+  get selectedRowCount(): number {
+    return this.selectedRowKeys.size;
+  }
+
+  get allRowsSelected(): boolean {
+    if (!this.attributes || this.attributes.length === 0) {
+      return false;
+    }
+    for (let i = 0; i < this.attributes.length; i++) {
+      if (!this.selectedRowKeys.has(this.getRowKey(i))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  get someRowsSelected(): boolean {
+    return this.hasSelection && !this.allRowsSelected;
+  }
+
+  get filterEmptyMessage(): string {
+    return this.template?.filterEmptyText || 'No filter applied — select rows below to filter';
+  }
+
+  get selectedRowSummaries(): TableSelectedRowSummary[] {
+    if (!this.attributes || this.selectedRowKeys.size === 0) {
+      return [];
+    }
+    const summaries: TableSelectedRowSummary[] = [];
+    for (let i = 0; i < this.attributes.length; i++) {
+      const key = this.getRowKey(i);
+      if (this.selectedRowKeys.has(key)) {
+        const rowGroup = this.getFormGroupForRow(i);
+        summaries.push({
+          key,
+          label: this.getRowFilterLabel(rowGroup, key),
+        });
+      }
+    }
+    return summaries;
+  }
+
+  private getRowFilterLabel(rowGroup: UntypedFormGroup | null, fallbackKey: string): string {
+    if (!rowGroup) {
+      return fallbackKey;
+    }
+    const explicitAttr = this.template?.filterLabelAttribute;
+    if (explicitAttr) {
+      const explicitVal = rowGroup.get(explicitAttr)?.value;
+      if (explicitVal !== null && explicitVal !== undefined && String(explicitVal).trim().length > 0) {
+        return String(explicitVal).trim();
+      }
+    }
+    const firstAttr = this.template?.cells?.[0]?.find((c) => c?.attributeName)?.attributeName;
+    if (firstAttr) {
+      const firstVal = rowGroup.get(firstAttr)?.value;
+      if (firstVal !== null && firstVal !== undefined && String(firstVal).trim().length > 0) {
+        return String(firstVal).trim();
+      }
+    }
+    return fallbackKey;
+  }
+
+  private getRowKey(rowIdx: number): string {
+    const rowGroup = this.getFormGroupForRow(rowIdx);
+    const idVal = rowGroup?.get('id')?.value;
+    if (idVal !== null && idVal !== undefined && String(idVal).trim().length > 0) {
+      return String(idVal);
+    }
+    if (rowGroup) {
+      try {
+        return JSON.stringify(rowGroup.getRawValue());
+      } catch {
+        // fallback to index below
+      }
+    }
+    return String(rowIdx);
+  }
+
+  private schedulePruneMissingSelections(): void {
+    if (this.prunePending || this.selectedRowKeys.size === 0) {
+      return;
+    }
+    this.prunePending = true;
+    Promise.resolve().then(() => {
+      this.prunePending = false;
+      if (!this.destroyed) {
+        this.pruneMissingSelections();
+      }
+    });
+  }
+
+  private pruneMissingSelections(): void {
+    if (this.selectedRowKeys.size === 0 || !this.attributes) {
+      return;
+    }
+    const validKeys = new Set<string>();
+    for (let i = 0; i < this.attributes.length; i++) {
+      validKeys.add(this.getRowKey(i));
+    }
+    let changed = false;
+    for (const key of Array.from(this.selectedRowKeys)) {
+      if (!validKeys.has(key)) {
+        this.selectedRowKeys.delete(key);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.dispatchSelectionChanged();
+      this.cdr.markForCheck();
+      this.cdr.detectChanges();
+    }
+  }
+
+  isRowSelected(rowIdx: number): boolean {
+    if (!this.isSelectionEnabled) {
+      return false;
+    }
+    return this.selectedRowKeys.has(this.getRowKey(rowIdx));
+  }
+
+  toggleRowSelection(rowIdx: number): void {
+    if (!this.isSelectionEnabled) {
+      return;
+    }
+    const key = this.getRowKey(rowIdx);
+    if (this.selectedRowKeys.has(key)) {
+      this.selectedRowKeys.delete(key);
+    } else {
+      this.selectedRowKeys.add(key);
+    }
+    this.dispatchSelectionChanged();
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  toggleSelectAll(): void {
+    if (!this.isSelectionEnabled || !this.attributes || this.attributes.length === 0) {
+      return;
+    }
+    if (this.allRowsSelected) {
+      this.selectedRowKeys.clear();
+    } else {
+      for (let i = 0; i < this.attributes.length; i++) {
+        this.selectedRowKeys.add(this.getRowKey(i));
+      }
+    }
+    this.dispatchSelectionChanged();
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  deselectRowKey(key: string, event?: Event): void {
+    event?.stopPropagation();
+    if (!this.isSelectionEnabled || !this.selectedRowKeys.has(key)) {
+      return;
+    }
+    this.selectedRowKeys.delete(key);
+    this.dispatchSelectionChanged();
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  resetSelection(): void {
+    if (!this.isSelectionEnabled || this.selectedRowKeys.size === 0) {
+      return;
+    }
+    this.selectedRowKeys.clear();
+    this.dispatchSelectionChanged();
+    this.cdr.markForCheck();
+    this.cdr.detectChanges();
+  }
+
+  private getSelectedRowValues(): any[] {
+    if (!this.attributes || this.selectedRowKeys.size === 0) {
+      return [];
+    }
+    const rows: any[] = [];
+    for (let i = 0; i < this.attributes.length; i++) {
+      const key = this.getRowKey(i);
+      if (this.selectedRowKeys.has(key)) {
+        const rowGroup = this.getFormGroupForRow(i);
+        if (rowGroup) {
+          rows.push(rowGroup.getRawValue());
+        }
+      }
+    }
+    return rows;
+  }
+
+  private dispatchSelectionChanged(): void {
+    if (!this.eventService || !this.ctx?.metaPage?.name || !this.template?.channel) {
+      return;
+    }
+    this.eventService.dispatchOnAction(
+      this.ctx.metaPage.name,
+      this.template.channel,
+      this.ctx,
+      'filterChange',
+      {
+        selectedRows: this.getSelectedRowValues(),
+        selectedKeys: Array.from(this.selectedRowKeys),
+      },
+    );
   }
 
   private updateTable(): void {
@@ -213,6 +444,8 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
       else {
         console.warn(`Template navigation is enabled but no route has been supplied`, this.template);
       }
+    } else if (this.isSelectionEnabled) {
+      this.toggleRowSelection(rowIdx);
     }
   }
 
@@ -229,6 +462,8 @@ export class TableLayoutComponent implements OnInit, OnChanges, OnDestroy {
     let styleClasses = '';
     if(this.template.navigation === 'Enabled') {
       styleClasses += ' table-hover row-navigation';
+    } else if (this.isSelectionEnabled) {
+      styleClasses += ' table-hover';
     }
     return styleClasses;
   }
