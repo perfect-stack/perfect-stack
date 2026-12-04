@@ -1,4 +1,4 @@
-import {ChangeDetectorRef, Component, Inject, NgZone, OnDestroy} from '@angular/core';
+import {ChangeDetectorRef, Component, Inject, Input, NgZone, OnDestroy} from '@angular/core';
 import {NgbActiveModal} from "@ng-bootstrap/ng-bootstrap";
 import { HttpClient, HttpEventType, HttpHeaders } from "@angular/common/http";
 import {NgxPerfectStackConfig, STACK_CONFIG} from "../../../../../../ngx-perfect-stack-config";
@@ -19,6 +19,12 @@ export interface CreateFileResponse {
   resourceUrl: string;
 }
 
+export interface UploadedMediaFile {
+  resourceKey: string;
+  originalFilename: string;
+  mimeType: string;
+}
+
 @Component({
     selector: 'lib-upload-dialog',
     templateUrl: './upload-dialog.component.html',
@@ -26,6 +32,9 @@ export interface CreateFileResponse {
     standalone: false
 })
 export class UploadDialogComponent implements OnDestroy {
+
+  @Input()
+  accept: string | null = 'image/*';
 
   fileItems: FileItem[] = [];
   isDraggingOver = false;
@@ -105,7 +114,7 @@ export class UploadDialogComponent implements OnDestroy {
   // --- Upload Logic ---
 
   createURLForUpload(fileItem: FileItem): void {
-    const url = `${this.stackConfig.apiUrl}/media/create/${fileItem.file.name}`;
+    const url = `${this.stackConfig.apiUrl}/media/create/${encodeURIComponent(fileItem.file.name)}`;
     console.log(`[UploadDialog] Requesting createFile from: ${url}`);
     this.http.post<CreateFileResponse>(url, null).subscribe({
       next: (createFileResponse) => {
@@ -124,15 +133,24 @@ export class UploadDialogComponent implements OnDestroy {
   }
 
   startUpload(fileItem: FileItem, createFileResponse: CreateFileResponse): void {
-    const uploadUrl = createFileResponse.resourceUrl.startsWith('http') ? createFileResponse.resourceUrl : this.stackConfig.apiUrl + createFileResponse.resourceUrl;
-    console.log(`[UploadDialog] startUpload: uploading to ${uploadUrl}, file type: ${fileItem.file.type}`);
-    const headers = new HttpHeaders({'Content-Type': fileItem.file.type});
-    const upload$ = this.http.put<{ path: string }>(uploadUrl, fileItem.file, {
+    const isPresigned = createFileResponse.resourceUrl.startsWith('http');
+    const uploadUrl = isPresigned ? createFileResponse.resourceUrl : this.stackConfig.apiUrl + createFileResponse.resourceUrl;
+    console.log(`[UploadDialog] startUpload: uploading to ${uploadUrl}, file type: ${fileItem.file.type}, isPresigned: ${isPresigned}`);
+    const headers = new HttpHeaders({'Content-Type': fileItem.file.type || 'application/octet-stream'});
+    const options: {
+      headers: HttpHeaders;
+      reportProgress: true;
+      observe: 'events';
+      context?: ReturnType<typeof withDIY>;
+    } = {
       headers: headers,
       reportProgress: true,
       observe: 'events',
-      context: withDIY()
-    }).pipe(
+    };
+    if (isPresigned) {
+      options.context = withDIY();
+    }
+    const upload$ = this.http.put<{ path: string }>(uploadUrl, fileItem.file, options).pipe(
       finalize(() => {
         this.ngZone.run(() => {
           console.log(`[UploadDialog] Upload finalized for ${fileItem.file.name} with status: ${fileItem.status}`);
@@ -185,17 +203,21 @@ export class UploadDialogComponent implements OnDestroy {
 
   onDone() {
     console.log('[UploadDialog] onDone() clicked. Current fileItems:', this.fileItems.map(i => ({ name: i.file.name, status: i.status, remotePath: i.remotePath })));
-    const uploadedPaths = this.fileItems
+    const uploadedFiles: UploadedMediaFile[] = this.fileItems
       .filter(item => item.status === 'success' && item.remotePath)
-      .map(item => item.remotePath as string);
+      .map(item => ({
+        resourceKey: item.remotePath as string,
+        originalFilename: item.file.name,
+        mimeType: item.file.type || '',
+      }));
 
     const allFinished = this.fileItems.every(item => item.status !== 'loading');
     if (!allFinished) {
       console.warn('[UploadDialog] Closing dialog while some uploads may still be in progress.');
     }
 
-    console.log('[UploadDialog] Closing activeModal with uploadedPaths:', uploadedPaths);
-    this.activeModal.close(uploadedPaths);
+    console.log('[UploadDialog] Closing activeModal with uploadedFiles:', uploadedFiles);
+    this.activeModal.close(uploadedFiles);
   }
 
   isDoneEnabled(): boolean {

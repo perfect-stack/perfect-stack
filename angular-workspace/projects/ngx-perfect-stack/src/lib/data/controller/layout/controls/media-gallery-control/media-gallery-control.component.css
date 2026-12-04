@@ -26,6 +26,10 @@
   position: relative;
 }
 
+.image-wrapper.is-clickable {
+  cursor: pointer;
+}
+
 .gallery-image {
   width: 100%;
   height: 100%;
@@ -33,18 +37,54 @@
   display: block;
 }
 
-.placeholder-gallery .material-symbols-outlined {
-  font-size: 64px;
+.gallery-overlay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+  line-height: 1;
+  opacity: 0.9;
 }
 
-.gallery-caption {
-  font-size: 0.8rem;
-  color: #495057;
-  background-color: #f8f9fa;
-  border-top: 1px solid #e9ecef;
+.gallery-overlay-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.gallery-comment-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+.gallery-card-actions {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+.placeholder-gallery .material-symbols-outlined {
+  font-size: 64px;
 }
 
 .gallery-card-footer {
   font-size: 0.8rem;
   background-color: #ffffff;
+}
+
+.gallery-lightbox-image {
+  max-height: 75vh;
+  object-fit: contain;
+}
+
+.media-comment-popover-body {
+  max-width: 300px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+
+.media-comment-popover-body p:last-child {
+  margin-bottom: 0;
 }

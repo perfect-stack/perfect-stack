@@ -1,60 +1,190 @@
-<div class="media-gallery-container" [attr.data-testid]="'field-media-gallery'">
-  @if (totalItems === 0) {
-    <div class="placeholder-gallery bg-light text-center py-5 border rounded">
-      <span class="material-symbols-outlined text-secondary d-block" style="font-size: 64px;">photo_library</span>
-      <p class="text-muted mt-2 mb-0">No media files available</p>
-    </div>
-  }
+@if (!isHiddenWhenEmptyInView) {
+  <div class="media-gallery-container" [attr.data-testid]="'field-media-gallery'">
+    @if (isCompactEmptyInEdit) {
+      <button
+        type="button"
+        class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+        (click)="onUpload()"
+        [attr.data-testid]="'gallery-add-media-btn'">
+        <span class="material-symbols-outlined" style="font-size: 16px;">add_a_photo</span>
+        <span>Add Media</span>
+      </button>
+    }
 
-  @if (totalItems > 0) {
-    <div class="gallery-grid" [style.grid-template-columns]="gridTemplateColumns">
-      @for (item of pageItems; track item.path || item.index) {
-        <div class="gallery-card border rounded overflow-hidden shadow-sm bg-white" [attr.data-testid]="'gallery-item-' + item.index">
-          <div class="image-wrapper d-flex align-items-center justify-content-center bg-light">
-            @if (item.isLoading) {
-              <div class="spinner-border spinner-border-sm text-secondary" role="status">
-                <span class="visually-hidden">Loading...</span>
-              </div>
-            }
-            @if (!item.isLoading && item.imageSrc) {
-              <img [src]="item.imageSrc" alt="Media item" class="gallery-image" />
-            }
-            @if (!item.isLoading && (!item.imageSrc || item.hasError)) {
-              <span class="material-symbols-outlined text-secondary" style="font-size: 40px;">broken_image</span>
-            }
-          </div>
-          @if (item.comments) {
-            <div class="gallery-caption p-2 small text-truncate" [title]="item.comments">
-              {{ item.comments }}
-            </div>
-          }
-          @if (cardFooterComponent) {
-            <div class="gallery-card-footer border-top mt-auto" [attr.data-testid]="'gallery-item-footer-' + item.index">
-              <ng-container *ngComponentOutlet="cardFooterComponent; inputs: item.footerInputs"></ng-container>
-            </div>
-          }
-        </div>
-      }
-    </div>
-
-    <!-- Pagination controls -->
-    <div class="gallery-pagination d-flex justify-content-between align-items-center mt-3 pt-2">
-      <div>
-        @if (totalPages > 1) {
-          <ngb-pagination
-            [collectionSize]="totalItems"
-            [(page)]="pageNumber"
-            [pageSize]="pageSize"
-            [maxSize]="5"
-            [rotate]="true"
-            [boundaryLinks]="true"
-            (pageChange)="onPageChange($event)">
-          </ngb-pagination>
+    @if (totalItems === 0 && !cell?.hideWhenEmpty) {
+      <div class="placeholder-gallery bg-light text-center py-5 border rounded">
+        <span class="material-symbols-outlined text-secondary d-block" style="font-size: 64px;">photo_library</span>
+        <p class="text-muted mt-2 mb-0">No media files available</p>
+        @if (isEditable) {
+          <button
+            type="button"
+            class="btn btn-outline-primary btn-sm mt-3 d-inline-flex align-items-center gap-1"
+            (click)="onUpload()"
+            [attr.data-testid]="'gallery-add-media-btn'">
+            <span class="material-symbols-outlined" style="font-size: 16px;">add_a_photo</span>
+            <span>Add Media</span>
+          </button>
         }
       </div>
-      <div class="text-muted small">
-        Showing {{startIndex + 1}} - {{endIndex}} of {{totalItems}}
+    }
+
+    @if (totalItems > 0) {
+      <div class="gallery-toolbar d-flex justify-content-between align-items-center mb-2 gap-2">
+        <div>
+          @if (isEditable) {
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+              (click)="onUpload()"
+              [attr.data-testid]="'gallery-add-media-btn'">
+              <span class="material-symbols-outlined" style="font-size: 16px;">add_a_photo</span>
+              <span>Add Media</span>
+            </button>
+          }
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Grid layout rows">
+          @for (r of rowOptions; track r) {
+            <button
+              type="button"
+              class="btn"
+              [class.btn-secondary]="rows === r"
+              [class.btn-outline-secondary]="rows !== r"
+              (click)="setRows(r)"
+              [attr.data-testid]="'gallery-layout-btn-' + cols + 'x' + r">
+              {{cols}}&times;{{r}}
+            </button>
+          }
+        </div>
       </div>
-    </div>
-  }
-</div>
+
+      <div class="gallery-grid" [style.grid-template-columns]="gridTemplateColumns">
+        @for (item of pageItems; track item.path || item.index) {
+          <div class="gallery-card border rounded overflow-hidden shadow-sm bg-white" [attr.data-testid]="'gallery-item-' + item.index">
+            <div
+              class="image-wrapper d-flex align-items-center justify-content-center bg-light"
+              [class.is-clickable]="!item.isLoading && item.imageSrc && !item.hasError"
+              (click)="openLightbox(item)">
+              @if (item.isLoading) {
+                <div class="spinner-border spinner-border-sm text-secondary" role="status">
+                  <span class="visually-hidden">Loading...</span>
+                </div>
+              }
+              @if (!item.isLoading && item.imageSrc) {
+                <img [src]="item.imageSrc" [alt]="item.originalFilename || 'Media item'" class="gallery-image" />
+              }
+              @if (!item.isLoading && (!item.imageSrc || item.hasError)) {
+                <span class="material-symbols-outlined text-secondary" style="font-size: 40px;">broken_image</span>
+              }
+
+              @if (hasComments(item)) {
+                <button
+                  type="button"
+                  class="gallery-overlay-btn gallery-comment-badge btn btn-sm btn-light shadow-sm"
+                  [ngbPopover]="commentPopover"
+                  triggers="mouseenter:mouseleave"
+                  popoverClass="media-comment-popover"
+                  container="body"
+                  placement="top"
+                  (click)="$event.stopPropagation()"
+                  [attr.data-testid]="'gallery-item-comment-icon-' + item.index"
+                  title="View comments">
+                  <span class="material-symbols-outlined">comment</span>
+                </button>
+                <ng-template #commentPopover>
+                  <div class="media-comment-popover-body" [innerHTML]="getSanitizedComments(item)"></div>
+                </ng-template>
+              }
+
+              @if (isEditable) {
+                <div class="gallery-card-actions d-flex gap-1">
+                  <button
+                    type="button"
+                    class="gallery-overlay-btn btn btn-sm btn-light shadow-sm"
+                    (click)="openEditComments(item, $event)"
+                    [attr.data-testid]="'gallery-item-edit-comment-btn-' + item.index"
+                    title="Edit comments">
+                    <span class="material-symbols-outlined">edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="gallery-overlay-btn btn btn-sm btn-light text-danger shadow-sm"
+                    (click)="onDeleteItem(item.index, $event)"
+                    [attr.data-testid]="'gallery-item-delete-btn-' + item.index"
+                    title="Remove media">
+                    <span class="material-symbols-outlined">delete</span>
+                  </button>
+                </div>
+              }
+            </div>
+            @if (cardFooterComponent) {
+              <div class="gallery-card-footer border-top mt-auto" [attr.data-testid]="'gallery-item-footer-' + item.index">
+                <ng-container *ngComponentOutlet="cardFooterComponent; inputs: item.footerInputs"></ng-container>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Pagination controls -->
+      <div class="gallery-pagination d-flex justify-content-between align-items-center mt-3 pt-2">
+        <div>
+          @if (totalPages > 1) {
+            <ngb-pagination
+              [collectionSize]="totalItems"
+              [(page)]="pageNumber"
+              [pageSize]="pageSize"
+              [maxSize]="5"
+              [rotate]="true"
+              [boundaryLinks]="true"
+              (pageChange)="onPageChange($event)">
+            </ngb-pagination>
+          }
+        </div>
+        <div class="text-muted small">
+          Showing {{startIndex + 1}} - {{endIndex}} of {{totalItems}}
+        </div>
+      </div>
+    }
+  </div>
+}
+
+<ng-template #lightboxModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title text-truncate">{{activeLightboxItem?.originalFilename || 'Media Preview'}}</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body text-center" [attr.data-testid]="'gallery-lightbox-modal'">
+    @if (activeLightboxItem?.imageSrc) {
+      <img
+        [src]="activeLightboxItem!.imageSrc"
+        [alt]="activeLightboxItem?.originalFilename || 'Full size media'"
+        class="gallery-lightbox-image img-fluid rounded" />
+    }
+    @if (hasComments(activeLightboxItem)) {
+      <div class="gallery-lightbox-comments text-start mt-3 p-3 bg-light border rounded" [innerHTML]="getSanitizedComments(activeLightboxItem)"></div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #commentModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">Edit Media Comments</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body" [attr.data-testid]="'gallery-comment-modal'">
+    @if (commentFormGroup) {
+      <ng-container [formGroup]="commentFormGroup">
+        <lib-text-area-control
+          [mode]="'edit'"
+          [cell]="commentCell"
+          [formGroup]="commentFormGroup"
+          [formControlName]="'comments'">
+        </lib-text-area-control>
+      </ng-container>
+    }
+  </div>
+  <div class="modal-footer d-flex justify-content-between">
+    <button type="button" class="btn btn-outline-primary" (click)="modal.dismiss()">Cancel</button>
+    <button type="button" class="btn btn-primary" (click)="onSaveComments(modal)" [attr.data-testid]="'gallery-comment-save-btn'">Save</button>
+  </div>
+</ng-template>

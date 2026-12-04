@@ -9,17 +9,21 @@ import {
   OnInit,
   Optional,
   reflectComponentType,
+  SecurityContext,
   SimpleChanges,
-  Type
+  TemplateRef,
+  Type,
+  ViewChild
 } from '@angular/core';
 import { CellAttribute } from '../../../../../meta/page/meta-page-service/meta-page.service';
 import { ControlValueAccessor, UntypedFormArray, UntypedFormGroup } from '@angular/forms';
-import { FormContext, FormService } from '../../../../data-edit/form-service/form.service';
+import { FormContext, FormControlWithAttribute, FormService } from '../../../../data-edit/form-service/form.service';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { FormGroupService } from '../../../../data-edit/form-service/form-group.service';
-import { MetaEntity } from '../../../../../domain/meta.entity';
+import { AttributeType, ComparisonOperator, MetaEntity, VisibilityType } from '../../../../../domain/meta.entity';
 import { MetaPage } from '../../../../../domain/meta.page';
 import { MetaEntityService } from '../../../../../meta/entity/meta-entity-service/meta-entity.service';
 import { MetaPageService } from '../../../../../meta/page/meta-page-service/meta-page.service';
@@ -32,10 +36,12 @@ import {
   MediaPageResult
 } from '../media-data-provider';
 import { DefaultMediaDataProvider } from '../default-media-data-provider.service';
+import { UploadDialogComponent, UploadedMediaFile } from '../media-control/upload-dialog/upload-dialog.component';
 
 export interface GalleryItem {
   id: any;
   path: string;
+  originalFilename?: string;
   comments?: string;
   mimeType?: string;
   imageSrc: SafeUrl | string | null;
@@ -66,6 +72,12 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
   @Input()
   ctx: FormContext;
 
+  @ViewChild('lightboxModal')
+  lightboxModalRef?: TemplateRef<any>;
+
+  @ViewChild('commentModal')
+  commentModalRef?: TemplateRef<any>;
+
   metaEntityMap: Map<string, MetaEntity>;
   metaPageMap: Map<string, MetaPage>;
 
@@ -73,7 +85,38 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
   pageItems: GalleryItem[] = [];
   totalItemCount = 0;
 
+  readonly rowOptions = [1, 2, 3];
+  selectedRows: number | null = null;
+
+  activeLightboxItem: GalleryItem | null = null;
+  commentFormGroup: UntypedFormGroup | null = null;
+  editingCommentIndex: number | null = null;
+
+  readonly commentCell: CellAttribute = {
+    width: '12',
+    height: '4',
+    attributeName: 'comments',
+    component: 'TextArea',
+    attribute: {
+      name: 'comments',
+      label: 'Comments',
+      description: '',
+      type: AttributeType.Html,
+      visibility: VisibilityType.Optional,
+      comparisonField: '',
+      comparisonOperator: ComparisonOperator.Equals,
+      relationshipTarget: '',
+      typeaheadSearch: [],
+      discriminator: null as any,
+      enumeration: [],
+      unitOfMeasure: '',
+      scale: '',
+      rules: [],
+    },
+  };
+
   private destroy$ = new Subject<void>();
+  private formChangesSub?: Subscription;
   private pageSubscriptions = new Subscription();
   private imageCache = new Map<string, { safeUrl: SafeUrl | string; rawUrl?: string }>();
 
@@ -85,6 +128,7 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
     private readonly providerMap: Map<string, MediaDataProvider> | null,
     private http: HttpClient,
     private sanitizer: DomSanitizer,
+    private modalService: NgbModal,
     @Inject(STACK_CONFIG)
     protected readonly stackConfig: NgxPerfectStackConfig,
     protected readonly metaEntityService: MetaEntityService,
@@ -112,6 +156,9 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['cell'] && !changes['cell'].firstChange) {
+      this.selectedRows = null;
+    }
     if (changes['cell'] || changes['formGroup'] || changes['ctx']) {
       this.subscribeToFormChanges();
       this.loadPage(this.pageNumber);
@@ -121,6 +168,7 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+    this.formChangesSub?.unsubscribe();
     this.pageSubscriptions.unsubscribe();
 
     // Revoke all cached object URLs to release memory
@@ -151,8 +199,9 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
   }
 
   private subscribeToFormChanges(): void {
+    this.formChangesSub?.unsubscribe();
     if (this.attributes) {
-      this.attributes.valueChanges
+      this.formChangesSub = this.attributes.valueChanges
         .pipe(takeUntil(this.destroy$))
         .subscribe(() => {
           this.loadPage(this.pageNumber);
@@ -170,14 +219,34 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
       : null;
   }
 
+  get isEditable(): boolean {
+    return !this.cell?.dataProvider
+      && !this.cell?.displayOnly
+      && !!this.mode
+      && this.mode !== 'view'
+      && !!this.attributes;
+  }
+
+  get isHiddenWhenEmptyInView(): boolean {
+    return !!this.cell?.hideWhenEmpty && this.mode === 'view' && this.totalItems === 0;
+  }
+
+  get isCompactEmptyInEdit(): boolean {
+    return !!this.cell?.hideWhenEmpty && this.isEditable && this.totalItems === 0;
+  }
+
   get cols(): number {
     const val = parseInt(this.cell?.media_cols || '', 10);
-    return isNaN(val) || val <= 0 ? 2 : val;
+    return isNaN(val) || val <= 0 ? 4 : val;
+  }
+
+  get defaultRows(): number {
+    const val = parseInt(this.cell?.media_rows || '', 10);
+    return isNaN(val) || val <= 0 ? 1 : val;
   }
 
   get rows(): number {
-    const val = parseInt(this.cell?.media_rows || '', 10);
-    return isNaN(val) || val <= 0 ? 4 : val;
+    return this.selectedRows ?? this.defaultRows;
   }
 
   get pageSize(): number {
@@ -239,6 +308,13 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
     return `repeat(${this.cols}, minmax(0, 1fr))`;
   }
 
+  setRows(rowCount: number): void {
+    if (this.rows !== rowCount) {
+      this.selectedRows = rowCount;
+      this.loadPage(1);
+    }
+  }
+
   onPageChange(page: number): void {
     this.loadPage(page);
   }
@@ -275,6 +351,7 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
           const galleryItem: GalleryItem = {
             id: item.id,
             path: pathOrUrl,
+            originalFilename: item.data?.original_filename,
             comments: item.comments,
             mimeType: item.mimeType,
             imageSrc: null,
@@ -349,6 +426,142 @@ export class MediaGalleryControlComponent implements OnInit, OnChanges, OnDestro
       galleryItem.hasError = true;
       this.cdr.detectChanges();
     }
+  }
+
+  hasComments(item: GalleryItem | null): boolean {
+    const html = item?.comments;
+    if (!html) {
+      return false;
+    }
+    const stripped = html
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .trim();
+    return stripped.length > 0;
+  }
+
+  getSanitizedComments(item: GalleryItem | null): string {
+    if (!item?.comments) {
+      return '';
+    }
+    return this.sanitizer.sanitize(SecurityContext.HTML, item.comments) || '';
+  }
+
+  openLightbox(item: GalleryItem): void {
+    if (!item.imageSrc || item.hasError || !this.lightboxModalRef) {
+      return;
+    }
+    this.activeLightboxItem = item;
+    const modalRef = this.modalService.open(this.lightboxModalRef, {
+      size: 'xl',
+      centered: true,
+    });
+    modalRef.result.finally(() => {
+      this.activeLightboxItem = null;
+    });
+  }
+
+  onUpload(): void {
+    if (!this.isEditable || !this.metaEntityName || !this.mode || !this.attributes) {
+      return;
+    }
+
+    const modalRef = this.modalService.open(UploadDialogComponent);
+    modalRef.componentInstance.accept = this.cell?.accept ?? 'image/*';
+    modalRef.closed.subscribe((uploadedFiles: (UploadedMediaFile | string)[]) => {
+      if (!uploadedFiles?.length || !this.attributes || !this.metaEntityName || !this.mode) {
+        return;
+      }
+
+      for (const nextFile of uploadedFiles) {
+        const resourceKey = typeof nextFile === 'string' ? nextFile : nextFile.resourceKey;
+        const formGroup = this.formGroupService.createFormGroup(
+          this.mode,
+          this.metaEntityName,
+          this.metaPageMap,
+          this.metaEntityMap,
+          null
+        );
+
+        const pathControl = formGroup.controls['s3_arn'] ?? formGroup.controls['path'];
+        pathControl?.setValue(resourceKey);
+
+        if (typeof nextFile !== 'string') {
+          formGroup.controls['original_filename']?.setValue(nextFile.originalFilename);
+          const mimeControl = formGroup.controls['mime'] ?? formGroup.controls['mime_type'];
+          mimeControl?.setValue(nextFile.mimeType);
+        }
+
+        formGroup.controls['delete_when_unlinked']?.setValue(true);
+        this.attributes.push(formGroup);
+      }
+
+      this.formGroup?.markAsDirty();
+      this.onChange(this.attributes.value);
+      this.loadPage(this.totalPages);
+      this.cdr.detectChanges();
+    });
+  }
+
+  openEditComments(item: GalleryItem, event: Event): void {
+    event.stopPropagation();
+    if (!this.isEditable || !this.attributes || !this.commentModalRef) {
+      return;
+    }
+
+    const itemFormGroup = this.attributes.at(item.index) as UntypedFormGroup | undefined;
+    if (!itemFormGroup) {
+      return;
+    }
+
+    const currentComments = itemFormGroup.controls['comments']?.value ?? item.comments ?? '';
+    const commentControl = new FormControlWithAttribute(currentComments);
+    commentControl.attribute = this.commentCell.attribute!;
+    this.commentFormGroup = new UntypedFormGroup({
+      comments: commentControl,
+    });
+    this.editingCommentIndex = item.index;
+
+    const modalRef = this.modalService.open(this.commentModalRef, {
+      size: 'lg',
+      centered: true,
+    });
+    modalRef.result.finally(() => {
+      this.commentFormGroup = null;
+      this.editingCommentIndex = null;
+    });
+  }
+
+  onSaveComments(modal: NgbModalRef): void {
+    if (this.attributes && this.editingCommentIndex !== null && this.commentFormGroup) {
+      const itemFormGroup = this.attributes.at(this.editingCommentIndex) as UntypedFormGroup | undefined;
+      const newComments = this.commentFormGroup.controls['comments']?.value ?? '';
+      if (itemFormGroup) {
+        if (itemFormGroup.controls['comments']) {
+          itemFormGroup.controls['comments'].setValue(newComments);
+        } else {
+          itemFormGroup.addControl('comments', new FormControlWithAttribute(newComments));
+        }
+        this.formGroup?.markAsDirty();
+        this.onChange(this.attributes.value);
+      }
+    }
+    modal.close();
+    this.loadPage(this.pageNumber);
+    this.cdr.detectChanges();
+  }
+
+  onDeleteItem(index: number, event: Event): void {
+    event.stopPropagation();
+    if (!this.isEditable || !this.attributes || index < 0 || index >= this.attributes.length) {
+      return;
+    }
+    this.attributes.removeAt(index);
+    this.formGroup?.markAsDirty();
+    this.onChange(this.attributes.value);
+    const targetPage = Math.min(this.pageNumber, this.totalPages);
+    this.loadPage(targetPage);
+    this.cdr.detectChanges();
   }
 
   // ControlValueAccessor implementation

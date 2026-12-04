@@ -15,6 +15,7 @@ export enum AttributeType {
   Enumeration = 'Enumeration',
   ManyToOne = 'ManyToOne',
   OneToMany = 'OneToMany',
+  ManyToMany = 'ManyToMany',
   OneToOne = 'OneToOne',
   OneToPoly = 'OneToPoly',
   SelectMultiple = 'SelectMultiple',
@@ -79,6 +80,9 @@ export class MetaAttribute {
 
   @ApiProperty()
   relationshipTarget: string;
+
+  @ApiProperty()
+  relationshipThrough?: string;
 
   // List of attribute names in the relationshipTarget entity used for Typeahead components
   @ApiProperty()

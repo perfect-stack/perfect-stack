@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, Input, OnDestroy, OnInit, Optional } from '@angular/core';
+import { UntypedFormGroup } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
 import { FormContext } from '../form-service/form.service';
 import { Template, TemplateType, ToolType } from '../../../domain/meta.page';
@@ -75,7 +76,59 @@ export class StockholmLayoutStyleComponent implements OnInit, OnDestroy {
   }
 
   get splitGridRowSpan(): number {
-    return Math.max(1, this.contentTemplates.filter((t) => !this.isMapTemplate(t)).length + 1);
+    return Math.max(
+      1,
+      this.contentTemplates.filter((t) => !this.isMapTemplate(t) && !this.shouldHideTemplate(t)).length + 1,
+    );
+  }
+
+  shouldHideTemplate(template: Template): boolean {
+    if (!template || this.ctx?.mode !== 'view') {
+      return false;
+    }
+    const flatCells = (template.cells ?? [])
+      .flat()
+      .filter((c) => c && (c.attributeName || c.attribute?.name || c.component || c.tool || c.template));
+    if (flatCells.length === 0) {
+      return false;
+    }
+    if (!flatCells.every((c) => c.hideWhenEmpty === true && !c.dataProvider && (c.attributeName || c.attribute?.name))) {
+      return false;
+    }
+    const formGroup = this.resolveTemplateFormGroup(template);
+    if (!formGroup) {
+      return false;
+    }
+    return flatCells.every((cell) => {
+      const attrName = cell.attributeName || cell.attribute?.name;
+      if (!attrName) {
+        return false;
+      }
+      const ctrl = formGroup.get(attrName);
+      if (!ctrl) {
+        return true;
+      }
+      const ctrlAny = ctrl as any;
+      if (typeof ctrlAny.length === 'number') {
+        return ctrlAny.length === 0;
+      }
+      return !ctrl.value || (Array.isArray(ctrl.value) && ctrl.value.length === 0);
+    });
+  }
+
+  private resolveTemplateFormGroup(template: Template): UntypedFormGroup | null {
+    const binding = template.binding;
+    if (!binding || !this.ctx?.formMap) {
+      return null;
+    }
+    if (binding.includes('.')) {
+      const dotIdx = binding.indexOf('.');
+      const rootKey = binding.substring(0, dotIdx);
+      const childKey = binding.substring(dotIdx + 1);
+      const rootForm = this.ctx.formMap.get(rootKey) as UntypedFormGroup | undefined;
+      return (rootForm?.controls?.[childKey] as UntypedFormGroup) ?? null;
+    }
+    return (this.ctx.formMap.get(binding) as UntypedFormGroup) ?? null;
   }
 
   isMapTemplate(template: Template): boolean {

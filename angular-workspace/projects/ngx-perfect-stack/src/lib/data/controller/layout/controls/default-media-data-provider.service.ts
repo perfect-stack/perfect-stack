@@ -6,6 +6,7 @@ import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { FormContext } from '../../../../data/data-edit/form-service/form.service';
 import { CellAttribute } from '../../../../meta/page/meta-page-service/meta-page.service';
 import { NgxPerfectStackConfig, STACK_CONFIG } from '../../../../ngx-perfect-stack-config';
+import { withDIY } from '../../../../authentication/auth-interceptor';
 import { MediaDataProvider, MediaItem, MediaPageQuery, MediaPageResult } from './media-data-provider';
 
 /**
@@ -51,9 +52,9 @@ export class DefaultMediaDataProvider implements MediaDataProvider {
     const slice = formArray.controls.slice(start, end);
     const items: MediaItem[] = slice.map(ctrl => {
       const fg = ctrl as UntypedFormGroup;
-      const path = fg.controls['path']?.value;
+      const path = (fg.controls['s3_arn'] ?? fg.controls['path'])?.value;
       const comments = fg.controls['comments']?.value;
-      const mimeType = fg.controls['mime_type']?.value;
+      const mimeType = (fg.controls['mime'] ?? fg.controls['mime_type'])?.value;
       const id = fg.controls['id']?.value;
 
       return {
@@ -84,11 +85,16 @@ export class DefaultMediaDataProvider implements MediaDataProvider {
         if (!downloadPath) {
           return throwError(() => new Error(`[DefaultMediaDataProvider] Unable to locate file: ${path}`));
         }
-        const finalUrl = downloadPath.startsWith('http')
+        const isPresigned = downloadPath.startsWith('http');
+        const finalUrl = isPresigned
           ? downloadPath
           : `${this.stackConfig.apiUrl}/media${downloadPath}`;
 
-        return this.http.get(finalUrl, { responseType: 'blob' }).pipe(
+        const options = isPresigned
+          ? { responseType: 'blob' as const, context: withDIY() }
+          : { responseType: 'blob' as const };
+
+        return this.http.get(finalUrl, options).pipe(
           map(blob => {
             const rawUrl = URL.createObjectURL(blob);
             return this.sanitizer.bypassSecurityTrustUrl(rawUrl);

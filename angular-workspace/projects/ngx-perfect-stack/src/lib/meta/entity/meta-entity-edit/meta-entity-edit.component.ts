@@ -127,6 +127,7 @@ export class MetaEntityEditComponent implements OnInit {
       comparisonField: [''],
       comparisonOperator: [''],
       relationshipTarget: [''],
+      relationshipThrough: [''],
       typeaheadSearch: [[]],
       rules: this.fb.array([])
       // discriminator: [{}]  // Don't add this one here, the way the ngOnInit() in OneToPolyEditComponent works means this will be done when it is needed
@@ -241,7 +242,7 @@ export class MetaEntityEditComponent implements OnInit {
   isRelationshipType(rowIdx: number) {
     const rowFormGroup = this.attributes.at(rowIdx) as UntypedFormGroup;
     const type = rowFormGroup.controls['type'].value;
-    const relationshipTypes = [AttributeType.ManyToOne, AttributeType.OneToMany, AttributeType.OneToOne, AttributeType.SelectMultiple];
+    const relationshipTypes = [AttributeType.ManyToOne, AttributeType.OneToMany, AttributeType.ManyToMany, AttributeType.OneToOne, AttributeType.SelectMultiple];
     return relationshipTypes.includes(type);
   }
 

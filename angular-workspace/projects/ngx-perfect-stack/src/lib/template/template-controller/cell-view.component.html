@@ -78,7 +78,7 @@
                     @case ('MediaGallery') {
                       <div class="p-2 bg-light text-center border rounded">
                         <span class="material-symbols-outlined text-secondary">photo_library</span>
-                        <div class="small text-muted">Media Gallery Control ({{cell.media_cols || '2'}} x {{cell.media_rows || '4'}})</div>
+                        <div class="small text-muted">Media Gallery Control ({{cell.media_cols || '4'}} x {{cell.media_rows || '1'}})</div>
                       </div>
                     }
                     @case ('LinkList') {
@@ -88,6 +88,12 @@
                       <div class="p-2 bg-light text-center border rounded small text-muted">OneToMany Control</div>
                     }
                   }
+                }
+                @case ('ManyToMany') {
+                  <div class="p-2 bg-light text-center border rounded">
+                    <span class="material-symbols-outlined text-secondary">photo_library</span>
+                    <div class="small text-muted">Media Gallery Control ({{cell.media_cols || '4'}} x {{cell.media_rows || '1'}})</div>
+                  </div>
                 }
                 @case ('OneToOne') {
                   <div class="p-2 bg-light text-center border rounded small text-muted">OneToOne Control</div>

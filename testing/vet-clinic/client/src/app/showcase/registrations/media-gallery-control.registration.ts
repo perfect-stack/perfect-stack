@@ -14,11 +14,12 @@ export const mediaGalleryControlRegistration: ShowcaseItem = {
     name: 'media_files',
     label: 'Media Files',
     description: 'Patient media attachments',
-    type: AttributeType.OneToMany,
+    type: AttributeType.ManyToMany,
     visibility: VisibilityType.Visible,
     comparisonField: '',
     comparisonOperator: ComparisonOperator.Equals,
-    relationshipTarget: 'PetMediaFile',
+    relationshipTarget: 'Media',
+    relationshipThrough: 'PetMedia',
     typeaheadSearch: [],
     discriminator: { entityMappingList: [], discriminatorName: '', discriminatorType: '' },
     rules: [],
@@ -31,31 +32,31 @@ export const mediaGalleryControlRegistration: ShowcaseItem = {
     height: '2',
     attributeName: 'media_files',
     component: 'MediaGallery',
-    media_cols: '3',
-    media_rows: '2',
+    media_cols: '4',
+    media_rows: '1',
     hideLabel: true,
   },
   initialValue: [
-    { id: '1', path: 'Image/20211125_185945.jpg', comments: 'Photo 1' },
-    { id: '2', path: 'Image/20211125_190034.jpg', comments: 'Photo 2' },
-    { id: '3', path: 'Image/20220613_182750.jpg', comments: 'Photo 3' },
-    { id: '4', path: 'Image/20220905_183756.jpg', comments: 'Photo 4' }
+    { id: '1', s3_arn: 'Image/20211125_185945.jpg', original_filename: '20211125_185945.jpg', comments: '<p>Photo 1</p>' },
+    { id: '2', s3_arn: 'Image/20211125_190034.jpg', original_filename: '20211125_190034.jpg', comments: '<p>Photo 2</p>' },
+    { id: '3', s3_arn: 'Image/20220613_182750.jpg', original_filename: '20220613_182750.jpg', comments: '<p>Photo 3</p>' },
+    { id: '4', s3_arn: 'Image/20220905_183756.jpg', original_filename: '20220905_183756.jpg', comments: '<p>Photo 4</p>' }
   ],
   samplePresets: [
     {
       label: '4 Photos Grid',
       value: [
-        { id: '1', path: 'Image/20211125_185945.jpg', comments: 'Photo 1' },
-        { id: '2', path: 'Image/20211125_190034.jpg', comments: 'Photo 2' },
-        { id: '3', path: 'Image/20220613_182750.jpg', comments: 'Photo 3' },
-        { id: '4', path: 'Image/20220905_183756.jpg', comments: 'Photo 4' }
+        { id: '1', s3_arn: 'Image/20211125_185945.jpg', original_filename: '20211125_185945.jpg', comments: '<p>Photo 1</p>' },
+        { id: '2', s3_arn: 'Image/20211125_190034.jpg', original_filename: '20211125_190034.jpg', comments: '<p>Photo 2</p>' },
+        { id: '3', s3_arn: 'Image/20220613_182750.jpg', original_filename: '20220613_182750.jpg', comments: '<p>Photo 3</p>' },
+        { id: '4', s3_arn: 'Image/20220905_183756.jpg', original_filename: '20220905_183756.jpg', comments: '<p>Photo 4</p>' }
       ]
     },
     {
       label: '2 Photos Grid',
       value: [
-        { id: '1', path: 'Image/20211125_185945.jpg', comments: 'Photo 1' },
-        { id: '2', path: 'Image/20211125_190034.jpg', comments: 'Photo 2' }
+        { id: '1', s3_arn: 'Image/20211125_185945.jpg', original_filename: '20211125_185945.jpg', comments: '<p>Photo 1</p>' },
+        { id: '2', s3_arn: 'Image/20211125_190034.jpg', original_filename: '20211125_190034.jpg', comments: '<p>Photo 2</p>' }
       ]
     },
     {
@@ -64,18 +65,18 @@ export const mediaGalleryControlRegistration: ShowcaseItem = {
     }
   ],
   docProperties: [
-    { property: 'Supported Type', description: 'OneToMany relationship target (e.g. PetMediaFile).' },
-    { property: 'Grid Dimensions', description: 'Configured via cell.media_cols and cell.media_rows.' },
-    { property: 'Pagination', description: 'Page numbers and items per page computed dynamically from gallery item count.' },
-    { property: 'Thumbnail Previews', description: 'Asynchronous lazy loading and caching of thumbnail URLs.' }
+    { property: 'Supported Type', description: 'ManyToMany (through link entity such as PetMedia) or OneToMany relationship target (e.g. Media).' },
+    { property: 'Grid Dimensions', description: 'Configured via cell.media_cols and cell.media_rows (defaults to 4x1 with 4x1 / 4x2 / 4x3 row switcher).' },
+    { property: 'Pagination & Lightbox', description: 'Page numbers and items per page computed dynamically; clicking a thumbnail opens a full-size preview lightbox.' },
+    { property: 'Comments & Visibility', description: 'Supports TinyMCE Html comments, sanitized hover tooltips, and hideWhenEmpty collapsing.' }
   ],
   metaPageJson: {
     width: '12',
     height: '2',
     attributeName: 'media_files',
     component: 'MediaGallery',
-    media_cols: '3',
-    media_rows: '2',
+    media_cols: '4',
+    media_rows: '1',
     hideLabel: true
   },
   featurePath: '/assets/features/components/media-gallery-control.feature',

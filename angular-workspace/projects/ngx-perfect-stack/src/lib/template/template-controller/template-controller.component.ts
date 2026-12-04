@@ -410,6 +410,10 @@ export class CellViewComponent implements OnInit, OnChanges {
         }
       });
     }
+    else if (attribute.type === AttributeType.ManyToMany) {
+      this.addMediaGalleryControl(attribute);
+      this.changeDetectorRef.detectChanges();
+    }
     else {
       this._attribute = attribute;
       this.cell.attributeName = attribute.name;

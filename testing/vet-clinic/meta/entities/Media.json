@@ -1,6 +1,6 @@
 {
-  "name": "PetMediaFile",
-  "pluralName": "Files",
+  "name": "Media",
+  "pluralName": "Media",
   "icon": "",
   "type": "Database",
   "rootNode": false,
@@ -10,11 +10,25 @@
   "attributes": [
     {
       "name": "id",
-      "label": "id",
-      "description": "",
+      "label": "Id",
+      "description": "Entity Identifier",
       "unitOfMeasure": "",
       "scale": "",
       "type": "Identifier",
+      "visibility": "Hidden",
+      "comparisonField": "",
+      "comparisonOperator": "",
+      "relationshipTarget": "",
+      "typeaheadSearch": [],
+      "rules": []
+    },
+    {
+      "name": "s3_arn",
+      "label": "Path / S3 ARN",
+      "description": "Relative storage path or S3 ARN",
+      "unitOfMeasure": "",
+      "scale": "",
+      "type": "Text",
       "visibility": "Visible",
       "comparisonField": "",
       "comparisonOperator": "",
@@ -23,8 +37,8 @@
       "rules": []
     },
     {
-      "name": "path",
-      "label": "Path",
+      "name": "mime",
+      "label": "Mime type",
       "description": "",
       "unitOfMeasure": "",
       "scale": "",
@@ -37,8 +51,8 @@
       "rules": []
     },
     {
-      "name": "mime_type",
-      "label": "Mime type",
+      "name": "original_filename",
+      "label": "Original filename",
       "description": "",
       "unitOfMeasure": "",
       "scale": "",
@@ -57,6 +71,20 @@
       "unitOfMeasure": "",
       "scale": "",
       "type": "Html",
+      "visibility": "Visible",
+      "comparisonField": "",
+      "comparisonOperator": "",
+      "relationshipTarget": "",
+      "typeaheadSearch": [],
+      "rules": []
+    },
+    {
+      "name": "delete_when_unlinked",
+      "label": "Delete when unlinked",
+      "description": "Delete this media record and file when no longer linked to any entity",
+      "unitOfMeasure": "",
+      "scale": "",
+      "type": "Boolean",
       "visibility": "Visible",
       "comparisonField": "",
       "comparisonOperator": "",

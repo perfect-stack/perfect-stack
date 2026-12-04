@@ -193,9 +193,9 @@ export class ComponentShowcaseComponent implements OnInit, OnDestroy {
     });
     formMap.set('criteria', criteriaForm);
 
-    const petMediaFileEntity: MetaEntity = {
-      name: 'PetMediaFile',
-      pluralName: 'PetMediaFiles',
+    const mediaEntity: MetaEntity = {
+      name: 'Media',
+      pluralName: 'Media',
       type: EntityType.Database,
       icon: 'photo',
       rootNode: false,
@@ -205,12 +205,15 @@ export class ComponentShowcaseComponent implements OnInit, OnDestroy {
       permanentDelete: false,
       attributes: [
         { name: 'id', label: 'ID', type: AttributeType.Identifier, visibility: VisibilityType.Visible } as any,
-        { name: 'path', label: 'Path', type: AttributeType.Text, visibility: VisibilityType.Visible } as any,
-        { name: 'comments', label: 'Comments', type: AttributeType.Text, visibility: VisibilityType.Visible } as any,
+        { name: 's3_arn', label: 'S3 ARN / Path', type: AttributeType.Text, visibility: VisibilityType.Visible } as any,
+        { name: 'mime', label: 'Mime', type: AttributeType.Text, visibility: VisibilityType.Visible } as any,
+        { name: 'original_filename', label: 'Original Filename', type: AttributeType.Text, visibility: VisibilityType.Visible } as any,
+        { name: 'comments', label: 'Comments', type: AttributeType.Html, visibility: VisibilityType.Visible } as any,
+        { name: 'delete_when_unlinked', label: 'Delete When Unlinked', type: AttributeType.Boolean, visibility: VisibilityType.Visible } as any,
       ]
     };
     const metaEntityMap = new Map<string, MetaEntity>();
-    metaEntityMap.set('PetMediaFile', petMediaFileEntity);
+    metaEntityMap.set('Media', mediaEntity);
 
     this.ctx = {
       metaName: item.attribute?.name || 'Showcase',
@@ -286,7 +289,7 @@ export class ComponentShowcaseComponent implements OnInit, OnDestroy {
     const attrName = this.activeItem.attribute.name;
     const controls: Record<string, any> = {};
 
-    if (this.activeItem.attribute.type === AttributeType.OneToMany) {
+    if (this.activeItem.attribute.type === AttributeType.OneToMany || this.activeItem.attribute.type === AttributeType.ManyToMany) {
       const formArray = new UntypedFormArray(Array.isArray(initialValue) ? initialValue.map((item: any) => {
         if (item && typeof item === 'object') {
           const itemControls: Record<string, any> = {};
@@ -464,7 +467,7 @@ export class ComponentShowcaseComponent implements OnInit, OnDestroy {
 
   setSampleValue(val: any): void {
     const attrName = this.activeItem.attribute?.name;
-    if (this.activeItem.attribute.type === AttributeType.OneToMany && Array.isArray(val)) {
+    if ((this.activeItem.attribute.type === AttributeType.OneToMany || this.activeItem.attribute.type === AttributeType.ManyToMany) && Array.isArray(val)) {
       const formArray = this.formGroup.controls[attrName] as UntypedFormArray;
       if (formArray) {
         formArray.clear();

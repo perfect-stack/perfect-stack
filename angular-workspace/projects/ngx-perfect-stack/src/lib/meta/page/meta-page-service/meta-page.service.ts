@@ -28,6 +28,8 @@ export class CellAttribute {
   footerHtml?: string; // Footer html that appears under the component (only in edit mode)
   media_cols?: string;
   media_rows?: string;
+  hideWhenEmpty?: boolean;
+  accept?: string;
   dataProvider?: string;
   options?: string;
 }

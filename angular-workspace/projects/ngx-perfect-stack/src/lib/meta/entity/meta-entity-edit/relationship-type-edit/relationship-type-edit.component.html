@@ -7,6 +7,16 @@
       }
     </select>
   </div>
+  @if (isManyToMany()) {
+    <div class="d-flex align-items-baseline">
+      <div class="text-nowrap me-2">Through entity</div>
+      <select class="form-select mt-1" formControlName="relationshipThrough">
+        @for (o of metaEntityOptions; track o) {
+          <option [ngValue]="o.name">{{o.name}}</option>
+        }
+      </select>
+    </div>
+  }
   @if (isManyToOne()) {
     <div class="d-flex align-items-baseline">
       <div class="text-nowrap me-2">Add search term</div>

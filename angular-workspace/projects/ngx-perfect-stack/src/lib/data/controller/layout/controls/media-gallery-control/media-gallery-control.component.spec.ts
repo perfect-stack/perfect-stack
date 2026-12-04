@@ -13,7 +13,7 @@ import { DefaultMediaDataProvider } from '../default-media-data-provider.service
 import { MediaDataProvider, MediaPageQuery } from '../media-data-provider';
 import { of } from 'rxjs';
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
-import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbPaginationModule, NgbPopoverModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'lib-test-media-card-footer',
@@ -54,7 +54,7 @@ describe('MediaGalleryControlComponent', () => {
 
     await TestBed.configureTestingModule({
       declarations: [MediaGalleryControlComponent],
-      imports: [NgbPaginationModule, TestCardFooterComponent],
+      imports: [NgbPaginationModule, NgbPopoverModule, TestCardFooterComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

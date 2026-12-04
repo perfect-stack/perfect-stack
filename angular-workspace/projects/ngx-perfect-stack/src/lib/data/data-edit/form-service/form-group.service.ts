@@ -36,6 +36,7 @@ export class FormGroupService {
 
       switch (nextAttribute.type) {
         case AttributeType.OneToMany:
+        case AttributeType.ManyToMany:
           abstractControl = this.formControlForOneToMany(nextAttribute, mode, metaEntityName, metaPageMap, metaEntityMap, entity);
           break;
         case AttributeType.OneToPoly:
@@ -147,9 +148,11 @@ export class FormGroupService {
           const childEntity = itemArray[i];
           const fg = this.createFormGroup(mode, childEntityName, metaPageMap, metaEntityMap, childEntity);
 
-          // experiment attempting to use setValue() instead of patchValue() need to populate all attributes from data entity
-          const controlName = metaEntityName + 'Id';
-          fg.addControl(controlName, new UntypedFormControl(''));
+          if (attribute.type === AttributeType.OneToMany) {
+            // experiment attempting to use setValue() instead of patchValue() need to populate all attributes from data entity
+            const controlName = metaEntityName + 'Id';
+            fg.addControl(controlName, new UntypedFormControl(''));
+          }
           formControl.push(fg);
         }
       }

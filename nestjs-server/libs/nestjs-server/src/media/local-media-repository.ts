@@ -17,7 +17,12 @@ export class LocalMediaRepository implements MediaRepositoryInterface {
         protected mediaUtils: MediaUtils,
         @Optional() protected configService?: ConfigService,
     ) {
-        this.mediaDir = this.configService?.get('MEDIA_DIR') || './media';
+        this.mediaDir =
+            this.configService?.get('MEDIA_LOCAL_DIR') ||
+            this.configService?.get('MEDIA_DIR') ||
+            process.env.MEDIA_LOCAL_DIR ||
+            process.env.MEDIA_DIR ||
+            './media';
         try {
             fs.mkdirSync(this.mediaDir, { recursive: true });
         } catch (err) {
@@ -25,8 +30,25 @@ export class LocalMediaRepository implements MediaRepositoryInterface {
         }
     }
 
+    private normalizeFilePath(filePath: string): string {
+        if (!filePath) {
+            return '';
+        }
+        let cleaned = filePath.trim();
+        const arnMatch = cleaned.match(/^arn:aws:s3:::[^/]+\/(.+)$/i);
+        if (arnMatch) {
+            cleaned = arnMatch[1];
+        } else {
+            const uriMatch = cleaned.match(/^s3:\/\/[^/]+\/(.+)$/i);
+            if (uriMatch) {
+                cleaned = uriMatch[1];
+            }
+        }
+        return cleaned.replace(/^\/+/, '');
+    }
+
     private getFullPath(filePath: string): string {
-        const cleanPath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
+        const cleanPath = this.normalizeFilePath(filePath);
         return path.resolve(this.mediaDir, cleanPath);
     }
 
@@ -35,7 +57,7 @@ export class LocalMediaRepository implements MediaRepositoryInterface {
     }
 
     async locateFile(filePath: string): Promise<string> {
-        const cleanPath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
+        const cleanPath = this.normalizeFilePath(filePath);
         const result = '/download/' + cleanPath;
         this.logger.log(`locateFile: ${filePath} -> ${result}`);
         return result;
@@ -82,7 +104,7 @@ export class LocalMediaRepository implements MediaRepositoryInterface {
     }
 
     async commitFile(filePath: string): Promise<string> {
-        const cleanPath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
+        const cleanPath = this.normalizeFilePath(filePath);
         this.logger.log(`commitFile: cleanPath=${cleanPath}`);
         // check filePath is a temp path
         if(cleanPath.startsWith('Temp/')) {

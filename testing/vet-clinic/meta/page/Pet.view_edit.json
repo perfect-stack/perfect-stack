@@ -92,7 +92,9 @@
             "width": "12",
             "height": "2",
             "attributeName": "media_files",
-            "component": "Media",
+            "component": "MediaGallery",
+            "media_cols": "4",
+            "media_rows": "1",
             "hideLabel": true
           }
         ]

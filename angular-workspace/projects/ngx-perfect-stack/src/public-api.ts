@@ -38,6 +38,7 @@ export * from './lib/domain/meta.rule';
 export * from './lib/domain/assertion';
 export * from './lib/meta/page/meta-page-service/meta-page.service';
 export * from './lib/data/controller/layout/controls/media-control/media-control.component';
+export * from './lib/data/controller/layout/controls/media-control/upload-dialog/upload-dialog.component';
 export * from './lib/data/controller/layout/controls/media-gallery-control/media-gallery-control.component';
 export * from './lib/data/controller/layout/controls/geometry-control/geometry-control.component';
 export * from './lib/data/controller/layout/controls/center-point-control/center-point-control.component';

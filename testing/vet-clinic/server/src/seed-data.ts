@@ -474,7 +474,19 @@ export async function seedDatabase(app: INestApplicationContext): Promise<void> 
     }
   }
 
-  // 4. Seed Pet Media Files
+  // 4. Seed Pet Media Files (Media + PetMedia)
+  try {
+    const [legacyTables]: any = await ormService.sequelize.query(
+      `SELECT name FROM sqlite_master WHERE type='table' AND name='PetMediaFile'`,
+    );
+    if (Array.isArray(legacyTables) && legacyTables.length > 0) {
+      await ormService.sequelize.query(`DROP TABLE IF EXISTS "PetMediaFile"`);
+      logger.log('Dropped legacy PetMediaFile table');
+    }
+  } catch (dropErr: any) {
+    logger.warn(`Could not check/drop legacy PetMediaFile table: ${dropErr.message}`);
+  }
+
   const sourceDir = path.resolve(__dirname, "../../etc/test-data/cat-photos");
   const targetMediaDir = path.resolve(__dirname, "../media/Image");
   fs.mkdirSync(targetMediaDir, { recursive: true });
@@ -495,9 +507,9 @@ export async function seedDatabase(app: INestApplicationContext): Promise<void> 
     const pet = petRecord.get ? petRecord.get({ plain: true }) : petRecord;
     const validPaths = imageFilenames.map((f) => `Image/${f}`);
 
-    // Clean up any obsolete/orphaned media records for this pet that are not in the seed list
+    // Clean up any obsolete/orphaned PetMedia links for this pet that are not in the seed list
     await ormService.sequelize.query(
-      `DELETE FROM PetMediaFile WHERE pet_id = :petId AND path NOT IN (:validPaths)`,
+      `DELETE FROM "PetMedia" WHERE pet_id = :petId AND media_id IN (SELECT id FROM "Media" WHERE s3_arn NOT IN (:validPaths))`,
       {
         replacements: { petId: pet.id, validPaths },
       },
@@ -520,42 +532,69 @@ export async function seedDatabase(app: INestApplicationContext): Promise<void> 
         }
       }
 
-      // Check if PetMediaFile row exists
-      const [existingRows]: any = await ormService.sequelize.query(
-        `SELECT id FROM PetMediaFile WHERE pet_id = :petId AND path = :path LIMIT 1`,
+      const now = new Date().toISOString();
+      const [existingMediaRows]: any = await ormService.sequelize.query(
+        `SELECT id FROM "Media" WHERE s3_arn = :s3Arn LIMIT 1`,
         {
-          replacements: { petId: pet.id, path: destRelativePath },
+          replacements: { s3Arn: destRelativePath },
         },
       );
 
-      const now = new Date().toISOString();
-      if (!existingRows || existingRows.length === 0) {
+      let mediaId: string;
+      if (!existingMediaRows || existingMediaRows.length === 0) {
+        mediaId = uuid();
         await ormService.sequelize.query(
-          `INSERT INTO PetMediaFile (id, path, mime_type, comments, created_at, updated_at, pet_id) VALUES (:id, :path, :mimeType, :comments, :now, :now, :petId)`,
+          `INSERT INTO "Media" (id, s3_arn, mime, original_filename, comments, delete_when_unlinked, created_at, updated_at) VALUES (:id, :s3Arn, :mime, :originalFilename, :comments, :deleteWhenUnlinked, :now, :now)`,
+          {
+            replacements: {
+              id: mediaId,
+              s3Arn: destRelativePath,
+              mime: "image/jpeg",
+              originalFilename: filename,
+              comments: `<p>${filename}</p>`,
+              deleteWhenUnlinked: true,
+              now,
+            },
+          },
+        );
+        logger.log(`Created Media record for ${petName}: ${filename}`);
+      } else {
+        mediaId = existingMediaRows[0].id;
+        await ormService.sequelize.query(
+          `UPDATE "Media" SET comments = :comments, mime = :mime, original_filename = :originalFilename, delete_when_unlinked = :deleteWhenUnlinked, updated_at = :now WHERE id = :id`,
+          {
+            replacements: {
+              comments: `<p>${filename}</p>`,
+              mime: "image/jpeg",
+              originalFilename: filename,
+              deleteWhenUnlinked: true,
+              now,
+              id: mediaId,
+            },
+          },
+        );
+      }
+
+      const [existingLinkRows]: any = await ormService.sequelize.query(
+        `SELECT id FROM "PetMedia" WHERE pet_id = :petId AND media_id = :mediaId LIMIT 1`,
+        {
+          replacements: { petId: pet.id, mediaId },
+        },
+      );
+
+      if (!existingLinkRows || existingLinkRows.length === 0) {
+        await ormService.sequelize.query(
+          `INSERT INTO "PetMedia" (id, pet_id, media_id, created_at, updated_at) VALUES (:id, :petId, :mediaId, :now, :now)`,
           {
             replacements: {
               id: uuid(),
-              path: destRelativePath,
-              mimeType: "image/jpeg",
-              comments: filename,
-              now,
               petId: pet.id,
-            },
-          },
-        );
-        logger.log(`Created PetMediaFile record for ${petName}: ${filename}`);
-      } else {
-        await ormService.sequelize.query(
-          `UPDATE PetMediaFile SET comments = :comments, mime_type = :mimeType, updated_at = :now WHERE id = :id`,
-          {
-            replacements: {
-              comments: filename,
-              mimeType: "image/jpeg",
+              mediaId,
               now,
-              id: existingRows[0].id,
             },
           },
         );
+        logger.log(`Linked Pet ${petName} to Media ${filename}`);
       }
     }
   }

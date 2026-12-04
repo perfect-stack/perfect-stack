@@ -75,10 +75,28 @@ export class QueryService {
     if (entityModel) {
       const entity = entityModel.toJSON();
       const metaEntity = await this.metaEntityService.findOne(entityName);
-      for (const attribute of metaEntity.attributes) {
-        if (attribute.type === AttributeType.OneToMany) {
-          const childList = entity[attribute.name];
-          if (Array.isArray(childList) && childList.length > 1) {
+      await this.normalizeLoadedEntity(entity, metaEntity);
+      return entity;
+    } else {
+      throw new DataNotFound();
+    }
+  }
+
+  private async normalizeLoadedEntity(
+    entity: Entity,
+    metaEntity: MetaEntity,
+    depth: number = 1,
+    maxDepth: number = 4,
+  ): Promise<void> {
+    if (!entity || !metaEntity?.attributes || depth >= maxDepth) {
+      return;
+    }
+
+    for (const attribute of metaEntity.attributes) {
+      if (attribute.type === AttributeType.OneToMany) {
+        const childList = entity[attribute.name];
+        if (Array.isArray(childList)) {
+          if (childList.length > 1) {
             childList.sort((a, b) => {
               const aIndex = a.sort_index ?? a.order_index;
               const bIndex = b.sort_index ?? b.order_index;
@@ -90,14 +108,41 @@ export class QueryService {
               return 0;
             });
           }
-        }
-        if (attribute.type === AttributeType.OneToPoly) {
-          await this.loadOneToPoly(metaEntity, entity, attribute);
+
+          if (attribute.relationshipTarget && attribute.relationshipTarget !== metaEntity.name) {
+            const childMeta = await this.metaEntityService.findOne(attribute.relationshipTarget);
+            if (childMeta) {
+              for (const child of childList) {
+                await this.normalizeLoadedEntity(child, childMeta, depth + 1, maxDepth);
+              }
+            }
+          }
         }
       }
-      return entity;
-    } else {
-      throw new DataNotFound();
+
+      if (attribute.type === AttributeType.ManyToMany) {
+        const childList = entity[attribute.name];
+        if (Array.isArray(childList)) {
+          const throughName = attribute.relationshipThrough;
+          for (const child of childList) {
+            if (child && throughName && child[throughName] && typeof child[throughName] === 'object') {
+              child._link = child[throughName];
+              delete child[throughName];
+            }
+          }
+          if (childList.length > 1) {
+            childList.sort((a, b) => {
+              const aTime = a?._link?.created_at ?? a?.created_at ?? '';
+              const bTime = b?._link?.created_at ?? b?.created_at ?? '';
+              return String(aTime).localeCompare(String(bTime));
+            });
+          }
+        }
+      }
+
+      if (attribute.type === AttributeType.OneToPoly && depth === 1) {
+        await this.loadOneToPoly(metaEntity, entity, attribute);
+      }
     }
   }
 
@@ -177,6 +222,51 @@ export class QueryService {
               }
               includes.push(includeItem);
             }
+          }
+        }
+      }
+
+      // Rule 3: ManyToMany collections through a link entity (e.g. CaptureEvent/Occurrence -> Media)
+      // Load target attributes and through attributes, stopping traversal at the target entity.
+      if (attr.type === AttributeType.ManyToMany) {
+        if (
+          attr.relationshipTarget &&
+          attr.relationshipThrough &&
+          this.ormService.sequelize.isDefined(attr.relationshipTarget) &&
+          this.ormService.sequelize.isDefined(attr.relationshipThrough)
+        ) {
+          const targetModel = this.ormService.sequelize.model(
+            attr.relationshipTarget,
+          );
+          const throughMetaEntity = await this.metaEntityService.findOne(
+            attr.relationshipThrough,
+          );
+          const throughAttributes = (throughMetaEntity?.attributes || [])
+            .map((a) =>
+              a.type === AttributeType.ManyToOne || a.type === AttributeType.OneToOne
+                ? `${a.name}_id`
+                : a.name,
+            )
+            .filter(Boolean);
+          if (throughMetaEntity?.timestamps !== false) {
+            if (!throughAttributes.includes('created_at')) {
+              throughAttributes.push('created_at');
+            }
+            if (!throughAttributes.includes('updated_at')) {
+              throughAttributes.push('updated_at');
+            }
+          }
+
+          if (targetModel) {
+            includes.push({
+              model: targetModel,
+              as: attr.name,
+              required: false,
+              through:
+                throughAttributes.length > 0
+                  ? { attributes: throughAttributes }
+                  : undefined,
+            });
           }
         }
       }

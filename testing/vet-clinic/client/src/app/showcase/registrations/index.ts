@@ -34,7 +34,6 @@ import { textToolRegistration } from './text-tool.registration';
 import { iconToolRegistration } from './icon-tool.registration';
 
 // Media & Geospatial
-import { mediaControlRegistration } from './media-control.registration';
 import { mediaGalleryControlRegistration } from './media-gallery-control.registration';
 import { geometryControlRegistration } from './geometry-control.registration';
 import { mapToolRegistration } from './map-tool.registration';
@@ -77,7 +76,6 @@ export * from './paginate-tool.registration';
 export * from './page-title-tool.registration';
 export * from './text-tool.registration';
 export * from './icon-tool.registration';
-export * from './media-control.registration';
 export * from './media-gallery-control.registration';
 export * from './geometry-control.registration';
 export * from './map-tool.registration';
@@ -126,7 +124,6 @@ export const SHOWCASE_REGISTRATIONS: ShowcaseItem[] = [
   iconToolRegistration,
 
   // Media & Geospatial
-  mediaControlRegistration,
   mediaGalleryControlRegistration,
   geometryControlRegistration,
   mapToolRegistration,

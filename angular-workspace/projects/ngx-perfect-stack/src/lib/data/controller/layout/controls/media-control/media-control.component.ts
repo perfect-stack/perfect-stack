@@ -14,7 +14,7 @@ import {CellAttribute} from "../../../../../meta/page/meta-page-service/meta-pag
 import {ControlValueAccessor, UntypedFormArray, UntypedFormGroup} from "@angular/forms";
 import {FormContext, FormService} from "../../../../data-edit/form-service/form.service";
 import {NgbModal} from "@ng-bootstrap/ng-bootstrap";
-import {UploadDialogComponent} from "./upload-dialog/upload-dialog.component";
+import {UploadDialogComponent, UploadedMediaFile} from "./upload-dialog/upload-dialog.component";
 import {DomSanitizer, SafeUrl} from "@angular/platform-browser";
 import {map, Subject, Subscription, takeUntil} from "rxjs";
 import { HttpClient } from "@angular/common/http";
@@ -23,6 +23,7 @@ import {MetaEntity} from "../../../../../domain/meta.entity";
 import {Cell, MetaPage} from "../../../../../domain/meta.page";
 import {MetaEntityService} from "../../../../../meta/entity/meta-entity-service/meta-entity.service";
 import {NgxPerfectStackConfig, STACK_CONFIG} from "../../../../../ngx-perfect-stack-config";
+import {withDIY} from "../../../../../authentication/auth-interceptor";
 import {
   MEDIA_DATA_PROVIDERS,
   MediaDataProvider,
@@ -32,6 +33,9 @@ import {
 } from "../media-data-provider";
 import { DefaultMediaDataProvider } from "../default-media-data-provider.service";
 
+/**
+ * @deprecated Use MediaGalleryControlComponent instead.
+ */
 @Component({
     selector: 'lib-media-control',
     templateUrl: './media-control.component.html',
@@ -258,7 +262,7 @@ export class MediaControlComponent implements OnInit, OnChanges, OnDestroy, Cont
 
   get currentPath(): string | null {
     const rowData = this.currentRow;
-    return (rowData && rowData.controls['path']) ? rowData.controls['path'].value : null;
+    return rowData ? (rowData.controls['s3_arn'] ?? rowData.controls['path'])?.value ?? null : null;
   }
 
   get currentRow(): any | null {
@@ -330,9 +334,13 @@ export class MediaControlComponent implements OnInit, OnChanges, OnDestroy, Cont
   }
 
   private downloadImage(path: string): void {
-    const downloadPath = path.startsWith('http') ? path : this.stackConfig.apiUrl + "/media" + path;
+    const isPresigned = path.startsWith('http');
+    const downloadPath = isPresigned ? path : this.stackConfig.apiUrl + "/media" + path;
     console.log(`[MediaControl] downloadImage: fetching from ${downloadPath}`);
-    this.imageSubscription = this.http.get(downloadPath, { responseType: 'blob' })
+    const options = isPresigned
+      ? { responseType: 'blob' as const, context: withDIY() }
+      : { responseType: 'blob' as const };
+    this.imageSubscription = this.http.get(downloadPath, options)
       .pipe(
         map(blob => {
           this.currentObjectUrl = URL.createObjectURL(blob);
@@ -399,15 +407,21 @@ export class MediaControlComponent implements OnInit, OnChanges, OnDestroy, Cont
   onUpload() {
     console.log('[MediaControl] onUpload() clicked. Mode:', this.mode, 'metaEntityName:', this.metaEntityName, 'attributes length:', this.attributes?.length);
     const modalRef = this.modalService.open(UploadDialogComponent);
-    modalRef.closed.subscribe((uploadedFiles: string[]) => {
+    modalRef.closed.subscribe((uploadedFiles: (UploadedMediaFile | string)[]) => {
       console.log('[MediaControl] modalRef.closed emitted with:', uploadedFiles);
       if (uploadedFiles && uploadedFiles.length > 0) {
         if(this.mode === 'edit') {
-          uploadedFiles.map( (nextFilePath) => {
+          uploadedFiles.map( (nextFile) => {
             if(this.mode && this.attributes && this.metaEntityName) {
-              console.log(`[MediaControl] Creating form group for ${this.metaEntityName} with path ${nextFilePath}`);
+              const resourceKey = typeof nextFile === 'string' ? nextFile : nextFile.resourceKey;
+              console.log(`[MediaControl] Creating form group for ${this.metaEntityName} with path ${resourceKey}`);
               const formGroup = this.formGroupService.createFormGroup(this.mode, this.metaEntityName, this.metaPageMap, this.metaEntityMap, null);
-              formGroup.controls['path'].setValue(nextFilePath);
+              const pathControl = formGroup.controls['path'] ?? formGroup.controls['s3_arn'];
+              pathControl?.setValue(resourceKey);
+              if (typeof nextFile !== 'string') {
+                formGroup.controls['original_filename']?.setValue(nextFile.originalFilename);
+                (formGroup.controls['mime'] ?? formGroup.controls['mime_type'])?.setValue(nextFile.mimeType);
+              }
               this.attributes.push(formGroup);
               this.formGroup?.markAsDirty();
               this.index = this.attributes.length - 1;

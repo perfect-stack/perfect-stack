@@ -351,7 +351,7 @@ export class DataService {
     }
 
     // recursively save all the children (excluding the Poly ones)
-    await this.saveTheChildren(metaEntityMap, metaEntity, entity, entityModel);
+    await this.saveTheChildren(metaEntityMap, metaEntity, entity, entityModel, txn);
 
     // recursively save all Poly relationships
     await this.saveAllPolys(metaEntityMap, metaEntity, entity);
@@ -412,6 +412,7 @@ export class DataService {
     parentMetaEntity: MetaEntity,
     parentEntity: Entity,
     parentEntityModel: any,
+    txn?: Transaction,
   ) {
     for (const attribute of parentMetaEntity.attributes) {
       switch (attribute.type) {
@@ -428,6 +429,17 @@ export class DataService {
             parentEntityModel,
             parentMetaEntity,
             attribute,
+            txn,
+          );
+          break;
+        case AttributeType.ManyToMany:
+          await this.saveManyToManyChildren(
+            metaEntityMap,
+            parentEntity,
+            parentEntityModel,
+            parentMetaEntity,
+            attribute,
+            txn,
           );
           break;
         case AttributeType.ManyToOne:
@@ -524,6 +536,7 @@ export class DataService {
     parentEntityModel: any,
     parentMetaEntity: MetaEntity,
     relationshipAttribute: MetaAttribute,
+    txn?: Transaction,
   ) {
     const childModel = await this.ormService.sequelize.model(
       relationshipAttribute.relationshipTarget,
@@ -552,6 +565,8 @@ export class DataService {
         parentMetaEntity,
         relationshipAttribute,
         existingChildren,
+        metaEntityMap,
+        txn,
       );
 
       const parentModel = this.ormService.sequelize.model(parentMetaEntity.name);
@@ -579,7 +594,7 @@ export class DataService {
         let childEntityModel = null;
         if (childEntity.id) {
           this.validateUuid(childEntity.id);
-          childEntityModel = await childModel.findByPk(childEntity.id);
+          childEntityModel = await childModel.findByPk(childEntity.id, { transaction: txn });
         } else {
           childEntity.id = uuid.v4();
         }
@@ -617,7 +632,7 @@ export class DataService {
 
         if (!childEntityModel) {
           this.logger.log(`saveListOfChildren: creating child record for ${relationshipAttribute.relationshipTarget} with path=${childEntityData['path']}`);
-          childEntityModel = await childModel.create(childEntityData as any);
+          childEntityModel = await childModel.create(childEntityData as any, { transaction: txn });
         } else {
           this.logger.log(`saveListOfChildren: updating existing child record ${childEntity.id}`);
         }
@@ -626,13 +641,14 @@ export class DataService {
         // update the Project Team Member's Role and these next two line fixed that. Watch out for changes here in the
         // future.
         childEntityModel.set(childEntityData);
-        await childEntityModel.save();
+        await childEntityModel.save({ transaction: txn });
 
         await this.saveTheChildren(
           metaEntityMap,
           metaEntity,
           childEntity,
           childEntityModel,
+          txn,
         );
 
         await this.addOneToManyAssociation(
@@ -652,6 +668,445 @@ export class DataService {
         parentEntityModel[relationshipAttribute.name] = savedChildList;
       }
     }
+  }
+
+  private resolveManyToManyContext(
+    parentMetaEntity: MetaEntity,
+    relationshipAttribute: MetaAttribute,
+    metaEntityMap: Map<string, MetaEntity>,
+  ) {
+    const throughEntityName = relationshipAttribute.relationshipThrough;
+    if (!throughEntityName) {
+      throw new Error(
+        `ManyToMany attribute ${parentMetaEntity.name}.${relationshipAttribute.name} is missing relationshipThrough`,
+      );
+    }
+
+    const throughMetaEntity = metaEntityMap.get(throughEntityName);
+    const targetMetaEntity = metaEntityMap.get(relationshipAttribute.relationshipTarget);
+    if (!throughMetaEntity || !targetMetaEntity) {
+      throw new Error(
+        `Unable to resolve through (${throughEntityName}) or target (${relationshipAttribute.relationshipTarget}) MetaEntity for ${parentMetaEntity.name}.${relationshipAttribute.name}`,
+      );
+    }
+
+    const parentModel = this.ormService.sequelize.model(parentMetaEntity.name);
+    const throughModel = this.ormService.sequelize.model(throughEntityName);
+    const targetModel = this.ormService.sequelize.model(relationshipAttribute.relationshipTarget);
+    const association = parentModel?.associations?.[relationshipAttribute.name] as any;
+
+    const ownerFk =
+      association?.foreignKey ||
+      Utils.underscoredIf(parentMetaEntity.name, true) + '_id';
+
+    const targetAttr = throughMetaEntity.attributes?.find(
+      (a) =>
+        a.type === AttributeType.ManyToOne &&
+        a.relationshipTarget === relationshipAttribute.relationshipTarget,
+    );
+    const targetFk =
+      association?.otherKey ||
+      (targetAttr
+        ? targetAttr.name + '_id'
+        : Utils.underscoredIf(relationshipAttribute.relationshipTarget, true) + '_id');
+
+    return {
+      throughEntityName,
+      throughMetaEntity,
+      throughModel,
+      targetMetaEntity,
+      targetModel,
+      ownerFk,
+      targetFk,
+    };
+  }
+
+  private async saveManyToManyChildren(
+    metaEntityMap: Map<string, MetaEntity>,
+    parentEntity: Entity,
+    parentEntityModel: any,
+    parentMetaEntity: MetaEntity,
+    relationshipAttribute: MetaAttribute,
+    txn?: Transaction,
+  ) {
+    const childList = parentEntity[relationshipAttribute.name] as any[];
+    if (!Array.isArray(childList)) {
+      return;
+    }
+
+    const {
+      throughEntityName,
+      throughMetaEntity,
+      throughModel,
+      targetMetaEntity,
+      targetModel,
+      ownerFk,
+      targetFk,
+    } = this.resolveManyToManyContext(
+      parentMetaEntity,
+      relationshipAttribute,
+      metaEntityMap,
+    );
+
+    const existingLinks: any[] = await throughModel.findAll({
+      where: { [ownerFk]: parentEntity.id },
+      transaction: txn,
+    });
+    const existingLinksByTargetId = new Map<string, any>();
+    for (const link of existingLinks) {
+      const targetId = link.get(targetFk) as string;
+      if (targetId) {
+        existingLinksByTargetId.set(targetId, link);
+      }
+    }
+
+    const allowedThroughFields = (throughMetaEntity.attributes || [])
+      .map((a) =>
+        a.type === AttributeType.ManyToOne || a.type === AttributeType.OneToOne
+          ? `${a.name}_id`
+          : a.name,
+      )
+      .filter(
+        (name) =>
+          name !== 'id' &&
+          name !== ownerFk &&
+          name !== targetFk &&
+          name !== 'created_at' &&
+          name !== 'updated_at',
+      );
+
+    const incomingTargetIds = new Set<string>();
+    const savedTargetModels: any[] = [];
+
+    for (const nextChild of childList) {
+      const rawData =
+        typeof (nextChild as any)?.toJSON === 'function'
+          ? (nextChild as any).toJSON()
+          : { ...nextChild };
+      const incomingLink = rawData._link || rawData[throughEntityName];
+      delete rawData._link;
+      delete rawData[throughEntityName];
+
+      // Commit Temp/ uploads for s3_arn or legacy path
+      for (const keyField of ['s3_arn', 'path']) {
+        const rawKey = rawData[keyField];
+        if (typeof rawKey === 'string') {
+          const cleanKey = rawKey.trim().replace(/^\/+/, '');
+          if (cleanKey.startsWith('Temp/')) {
+            this.logger.log(`saveManyToManyChildren: committing temporary media file: ${cleanKey}`);
+            const committedPath = await this.mediaRepositoryService.commitFile(cleanKey);
+            if (committedPath) {
+              rawData[keyField] = committedPath;
+              if (nextChild && typeof nextChild === 'object') {
+                (nextChild as any)[keyField] = committedPath;
+              }
+            }
+          }
+        }
+      }
+
+      this.syncManyToOneAttributes(rawData, targetMetaEntity);
+      this.normalizeDateTimeAttributes(rawData, targetMetaEntity);
+
+      let targetEntityModel = null;
+      if (rawData.id) {
+        this.validateUuid(rawData.id);
+        targetEntityModel = await targetModel.findByPk(rawData.id, {
+          transaction: txn,
+        });
+      } else {
+        rawData.id = uuid.v4();
+        if (nextChild && typeof nextChild === 'object') {
+          (nextChild as any).id = rawData.id;
+        }
+      }
+
+      if (!targetEntityModel) {
+        targetEntityModel = await targetModel.create(rawData as any, {
+          transaction: txn,
+        });
+      } else {
+        targetEntityModel.set(rawData);
+        await targetEntityModel.save({ transaction: txn });
+      }
+
+      // IMPORTANT: Stop save traversal at Media (or relationshipTarget) — do NOT recurse further!
+
+      incomingTargetIds.add(targetEntityModel.id);
+
+      const linkUpdateData: Record<string, any> = {};
+      if (incomingLink && typeof incomingLink === 'object') {
+        for (const fieldName of allowedThroughFields) {
+          if (Object.prototype.hasOwnProperty.call(incomingLink, fieldName)) {
+            linkUpdateData[fieldName] = incomingLink[fieldName];
+          }
+        }
+      }
+
+      const existingLink = existingLinksByTargetId.get(targetEntityModel.id);
+      if (existingLink) {
+        if (Object.keys(linkUpdateData).length > 0) {
+          existingLink.set(linkUpdateData);
+          await existingLink.save({ transaction: txn });
+        }
+      } else {
+        await throughModel.create(
+          {
+            id: uuid.v4(),
+            [ownerFk]: parentEntity.id,
+            [targetFk]: targetEntityModel.id,
+            ...linkUpdateData,
+          } as any,
+          { transaction: txn },
+        );
+      }
+
+      savedTargetModels.push(targetEntityModel);
+    }
+
+    const unlinkedTargetIds: string[] = [];
+    for (const [targetId, existingLink] of existingLinksByTargetId.entries()) {
+      if (!incomingTargetIds.has(targetId)) {
+        await existingLink.destroy({ transaction: txn });
+        unlinkedTargetIds.push(targetId);
+      }
+    }
+
+    await this.cleanupUnreferencedTargetEntities(
+      relationshipAttribute.relationshipTarget,
+      unlinkedTargetIds,
+      metaEntityMap,
+      txn,
+    );
+
+    if (parentEntityModel) {
+      if (!parentEntityModel.dataValues) {
+        parentEntityModel.dataValues = {};
+      }
+      parentEntityModel.dataValues[relationshipAttribute.name] = savedTargetModels;
+      parentEntityModel[relationshipAttribute.name] = savedTargetModels;
+    }
+  }
+
+  private async cleanupUnreferencedTargetEntities(
+    targetEntityName: string,
+    candidateIds: string[],
+    metaEntityMap: Map<string, MetaEntity>,
+    txn?: Transaction,
+  ): Promise<void> {
+    if (targetEntityName !== 'Media') {
+      return;
+    }
+
+    const uniqueIds = Array.from(new Set(candidateIds.filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      return;
+    }
+
+    const targetModel = this.ormService.sequelize.model(targetEntityName);
+    if (!targetModel) {
+      return;
+    }
+
+    const manyToManySources: { throughEntityName: string; targetFk: string }[] = [];
+    const seenThroughKeys = new Set<string>();
+    const countedThroughEntities = new Set<string>();
+
+    for (const me of metaEntityMap.values()) {
+      if (me.type !== EntityType.Database || !me.attributes) {
+        continue;
+      }
+      for (const attr of me.attributes) {
+        if (
+          attr.type === AttributeType.ManyToMany &&
+          attr.relationshipTarget === targetEntityName &&
+          attr.relationshipThrough
+        ) {
+          const throughMeta = metaEntityMap.get(attr.relationshipThrough);
+          const targetAttr = throughMeta?.attributes?.find(
+            (a) =>
+              a.type === AttributeType.ManyToOne &&
+              a.relationshipTarget === targetEntityName,
+          );
+          const targetFk = targetAttr
+            ? targetAttr.name + '_id'
+            : Utils.underscoredIf(targetEntityName, true) + '_id';
+          const key = `${attr.relationshipThrough}:${targetFk}`;
+          if (!seenThroughKeys.has(key)) {
+            seenThroughKeys.add(key);
+            countedThroughEntities.add(attr.relationshipThrough);
+            manyToManySources.push({
+              throughEntityName: attr.relationshipThrough,
+              targetFk,
+            });
+          }
+        }
+      }
+    }
+
+    const directFkSources: { entityName: string; fkName: string }[] = [];
+    for (const me of metaEntityMap.values()) {
+      if (
+        me.type !== EntityType.Database ||
+        countedThroughEntities.has(me.name) ||
+        !me.attributes
+      ) {
+        continue;
+      }
+      for (const attr of me.attributes) {
+        if (
+          (attr.type === AttributeType.ManyToOne ||
+            attr.type === AttributeType.OneToOne) &&
+          attr.relationshipTarget === targetEntityName
+        ) {
+          directFkSources.push({
+            entityName: me.name,
+            fkName: `${attr.name}_id`,
+          });
+        }
+      }
+    }
+
+    for (const targetId of uniqueIds) {
+      const targetRow = await targetModel.findByPk(targetId, { transaction: txn });
+      if (!targetRow) {
+        continue;
+      }
+
+      const deleteWhenUnlinked = targetRow.get('delete_when_unlinked') === true;
+      if (!deleteWhenUnlinked) {
+        continue;
+      }
+
+      // Phase 1 compatibility: retain Media still owned directly via event_id
+      if (targetRow.get('event_id') != null) {
+        continue;
+      }
+
+      let hasRemainingReference = false;
+      for (const source of manyToManySources) {
+        if (!this.ormService.sequelize.isDefined(source.throughEntityName)) {
+          continue;
+        }
+        const throughModel = this.ormService.sequelize.model(source.throughEntityName);
+        const count = await throughModel.count({
+          where: { [source.targetFk]: targetId },
+          transaction: txn,
+        });
+        if (count > 0) {
+          hasRemainingReference = true;
+          break;
+        }
+      }
+
+      if (!hasRemainingReference) {
+        for (const source of directFkSources) {
+          if (!this.ormService.sequelize.isDefined(source.entityName)) {
+            continue;
+          }
+          const refModel = this.ormService.sequelize.model(source.entityName);
+          const count = await refModel.count({
+            where: { [source.fkName]: targetId },
+            transaction: txn,
+          });
+          if (count > 0) {
+            hasRemainingReference = true;
+            break;
+          }
+        }
+      }
+
+      if (!hasRemainingReference) {
+        const fileKey = (targetRow.get('s3_arn') || targetRow.get('path')) as string;
+        await targetRow.destroy({ transaction: txn });
+        if (fileKey) {
+          this.logger.log(`Deleting unreferenced media file: ${fileKey}`);
+          await this.mediaRepositoryService.deleteFile(fileKey);
+        }
+      }
+    }
+  }
+
+  private async collectManyToManyTargetIdsForDestroy(
+    entityName: string,
+    ids: string[],
+    metaEntityMap: Map<string, MetaEntity>,
+    resultMap: Map<string, Set<string>> = new Map(),
+    visited: Set<string> = new Set(),
+  ): Promise<Map<string, Set<string>>> {
+    if (!ids || ids.length === 0) {
+      return resultMap;
+    }
+    const metaEntity = metaEntityMap.get(entityName);
+    if (!metaEntity?.attributes) {
+      return resultMap;
+    }
+
+    const parentModel = this.ormService.sequelize.model(entityName);
+
+    for (const attr of metaEntity.attributes) {
+      if (
+        attr.type === AttributeType.ManyToMany &&
+        attr.relationshipTarget === 'Media' &&
+        attr.relationshipThrough
+      ) {
+        const { throughModel, ownerFk, targetFk } = this.resolveManyToManyContext(
+          metaEntity,
+          attr,
+          metaEntityMap,
+        );
+        const rows = await throughModel.findAll({
+          attributes: [targetFk],
+          where: { [ownerFk]: ids },
+        });
+        let targetSet = resultMap.get(attr.relationshipTarget);
+        if (!targetSet) {
+          targetSet = new Set<string>();
+          resultMap.set(attr.relationshipTarget, targetSet);
+        }
+        for (const row of rows) {
+          const targetId = row.get(targetFk) as string;
+          if (targetId) {
+            targetSet.add(targetId);
+          }
+        }
+      } else if (attr.type === AttributeType.OneToMany && attr.relationshipTarget) {
+        const edgeKey = `${entityName}.${attr.name}->${attr.relationshipTarget}`;
+        if (visited.has(edgeKey)) {
+          continue;
+        }
+        visited.add(edgeKey);
+
+        if (!this.ormService.sequelize.isDefined(attr.relationshipTarget)) {
+          continue;
+        }
+        const childModel = this.ormService.sequelize.model(attr.relationshipTarget);
+        const association = parentModel?.associations?.[attr.name];
+        const childFk =
+          association?.foreignKey ||
+          (association as any)?.foreignKeyField ||
+          Utils.underscoredIf(entityName, true) + '_id';
+
+        const childRows = await childModel.findAll({
+          attributes: ['id'],
+          where: { [childFk]: ids },
+        });
+        const childIds = childRows
+          .map((r: any) => r.get('id') as string)
+          .filter(Boolean);
+        if (childIds.length > 0) {
+          await this.collectManyToManyTargetIdsForDestroy(
+            attr.relationshipTarget,
+            childIds,
+            metaEntityMap,
+            resultMap,
+            visited,
+          );
+        }
+      }
+    }
+
+    return resultMap;
   }
 
   private capitalizeFirstLetter(relationshipName: string): string {
@@ -733,9 +1188,12 @@ export class DataService {
     parentMetaEntity: MetaEntity,
     relationshipAttribute: MetaAttribute,
     existingChildren: Map<string, any>,
+    metaEntityMap?: Map<string, MetaEntity>,
+    txn?: Transaction,
   ) {
 
     const isChildMediaFile = relationshipAttribute && relationshipAttribute.relationshipTarget && relationshipAttribute.relationshipTarget.endsWith("MediaFile");
+    const resolvedMetaMap = metaEntityMap || (await this.metaEntityService.findAllMap());
 
     // for each existing child, if it doesn't exist in the new parent's list of child then we now need to delete it from the database and the map
     const incomingChildList = parentEntity[relationshipAttribute.name] as any[];
@@ -744,7 +1202,23 @@ export class DataService {
       if (!incomingChild) {
         const existingChild = existingChildren.get(childKey);
         existingChildren.delete(childKey);
-        await existingChild.destroy();
+
+        const candidateTargets = await this.collectManyToManyTargetIdsForDestroy(
+          relationshipAttribute.relationshipTarget,
+          [existingChild.id],
+          resolvedMetaMap,
+        );
+
+        await existingChild.destroy({ transaction: txn });
+
+        for (const [targetEntityName, targetIds] of candidateTargets.entries()) {
+          await this.cleanupUnreferencedTargetEntities(
+            targetEntityName,
+            Array.from(targetIds),
+            resolvedMetaMap,
+            txn,
+          );
+        }
 
         if(isChildMediaFile) {
           this.logger.warn(`Delete media file: ${existingChild['path']}`);
@@ -942,12 +1416,29 @@ export class DataService {
   async destroy(entityName: string, id: string) {
     const destroyCheckOk = await this.destroyCheck(entityName, id);
     if (destroyCheckOk) {
+      const metaEntityMap = await this.metaEntityService.findAllMap();
+      const candidateTargets = await this.collectManyToManyTargetIdsForDestroy(
+        entityName,
+        [id],
+        metaEntityMap,
+      );
+
       const model = this.ormService.sequelize.model(entityName);
-      return model.destroy({
+      const result = await model.destroy({
         where: {
           id: id,
         },
       });
+
+      for (const [targetEntityName, targetIds] of candidateTargets.entries()) {
+        await this.cleanupUnreferencedTargetEntities(
+          targetEntityName,
+          Array.from(targetIds),
+          metaEntityMap,
+        );
+      }
+
+      return result;
     } else {
       throw new BadRequestException(
         `Unable to destroy ${entityName} (${id}) since there are related entities or child nodes`,

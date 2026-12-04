@@ -47,6 +47,8 @@ export class Cell {
   displayOnly?: boolean;
   media_cols?: string;
   media_rows?: string;
+  hideWhenEmpty?: boolean;
+  accept?: string;
   dataProvider?: string;
   options?: string;
   attribute?: MetaAttribute;

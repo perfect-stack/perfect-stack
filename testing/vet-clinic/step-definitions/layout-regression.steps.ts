@@ -29,12 +29,15 @@ Then('I should see the {string} tab is active', async function (this: UIWorld, t
   expect(await activeTab.isVisible()).to.be.true;
 });
 
-Then('I should see the single media control', async function (this: UIWorld) {
+Then('I should see the single media gallery control', async function (this: UIWorld) {
   if (!this.page) throw new Error('Playwright page is not initialized');
 
-  const ctrl = this.page.locator('lib-media-control').first();
+  const ctrl = this.page.locator('lib-media-gallery-control').first();
   await ctrl.waitFor({ state: 'visible', timeout: 15000 });
   expect(await ctrl.isVisible()).to.be.true;
+  const singleLayoutBtn = ctrl.locator('[data-testid="gallery-layout-btn-1x1"]');
+  await singleLayoutBtn.waitFor({ state: 'visible', timeout: 15000 });
+  expect(await singleLayoutBtn.isVisible()).to.be.true;
 });
 
 Then('I should see the media gallery control', async function (this: UIWorld) {

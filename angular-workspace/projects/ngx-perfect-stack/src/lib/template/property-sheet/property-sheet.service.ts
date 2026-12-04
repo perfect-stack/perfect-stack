@@ -229,6 +229,8 @@ export const CellPropertyList = [
   { name: 'displayOnly', type: PropertyType.boolean},
   { name: 'media_cols', type: PropertyType.string},
   { name: 'media_rows', type: PropertyType.string},
+  { name: 'hideWhenEmpty', type: PropertyType.boolean},
+  { name: 'accept', type: PropertyType.string},
   { name: 'dataProvider', type: PropertyType.string},
 ];
 

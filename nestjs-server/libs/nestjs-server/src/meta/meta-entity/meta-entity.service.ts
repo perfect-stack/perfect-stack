@@ -572,6 +572,44 @@ export class MetaEntityService {
           }
         }
         break;
+      case AttributeType.ManyToMany: {
+        const throughEntityName = metaAttribute.relationshipThrough;
+        if (!throughEntityName) {
+          throw new Error(
+            `ManyToMany attribute ${metaEntity.name}.${metaAttribute.name} is missing relationshipThrough`,
+          );
+        }
+        const throughModel = entityModelMap.get(throughEntityName) as ModelCtor;
+        const throughMetaEntity = metaEntityMap.get(throughEntityName);
+        if (!throughModel || !throughMetaEntity) {
+          throw new Error(
+            `Unable to find through entity ${throughEntityName} for ManyToMany attribute ${metaEntity.name}.${metaAttribute.name}`,
+          );
+        }
+
+        const ownerFk = Utils.underscoredIf(metaEntity.name, true) + '_id';
+        const targetAttr = throughMetaEntity.attributes?.find(
+          (a) =>
+            a.type === AttributeType.ManyToOne &&
+            a.relationshipTarget === metaAttribute.relationshipTarget,
+        );
+        const targetFk = targetAttr
+          ? targetAttr.name + '_id'
+          : Utils.underscoredIf(metaAttribute.relationshipTarget, true) + '_id';
+
+        sourceModel.belongsToMany(targetModel, {
+          as: metaAttribute.name,
+          through: {
+            model: throughModel,
+            unique: true,
+          },
+          foreignKey: { name: ownerFk },
+          otherKey: { name: targetFk },
+          onDelete: 'CASCADE',
+          onUpdate: 'CASCADE',
+        });
+        break;
+      }
       case AttributeType.OneToOne:
         sourceModel.belongsTo(targetModel, {
           as: metaAttribute.name,
@@ -632,6 +670,7 @@ export class MetaEntityService {
   isSimpleRelationship(metaAttribute: MetaAttribute) {
     const relationShipTypes = [
       AttributeType.OneToMany,
+      AttributeType.ManyToMany,
       AttributeType.OneToOne,
       AttributeType.ManyToOne,
     ];

@@ -124,6 +124,19 @@
         }
       }
     }
+    @case ('ManyToMany') {
+      @switch (cell.component) {
+        @case ('Media') {
+          <lib-media-control [mode]="mode" [cell]="cell" [formGroup]="formGroup" [ctx]="ctx"></lib-media-control>
+        }
+        @case ('MediaGallery') {
+          <lib-media-gallery-control [mode]="mode" [cell]="cell" [formGroup]="formGroup" [ctx]="ctx"></lib-media-gallery-control>
+        }
+        @default {
+          <lib-media-gallery-control [mode]="mode" [cell]="cell" [formGroup]="formGroup" [ctx]="ctx"></lib-media-gallery-control>
+        }
+      }
+    }
     @case ('OneToOne') {
       <lib-one-to-one-control [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup"></lib-one-to-one-control>
     }

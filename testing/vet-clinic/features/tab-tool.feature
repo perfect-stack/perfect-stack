@@ -9,10 +9,10 @@ Feature: Tab Tool Recursive Layout
     And I click on the pet row for "Jack"
     Then I should see "Jack" in the "name" field
     And I should see the "Single" tab is active
-    And I should see the single media control
+    And I should see the single media gallery control
     When I click the "Multiple" tab
     Then I should see the "Multiple" tab is active
     And I should see the media gallery control
     When I click the "Single" tab
     Then I should see the "Single" tab is active
-    And I should see the single media control
+    And I should see the single media gallery control

@@ -40,6 +40,10 @@ export class RelationshipTypeEditComponent implements OnInit {
     return manyToOneTypes.includes(this.formGroup.controls['type'].value);
   }
 
+  isManyToMany() {
+    return this.formGroup.controls['type'].value === AttributeType.ManyToMany;
+  }
+
   get typeaheadSearchControl() {
     const typeaheadSearchControl = this?.formGroup?.controls['typeaheadSearch'];
     if(typeaheadSearchControl) {

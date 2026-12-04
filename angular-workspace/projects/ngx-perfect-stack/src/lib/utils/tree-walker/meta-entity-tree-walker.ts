@@ -32,7 +32,9 @@ export class MetaEntityTreeWalker {
   }
 
   private isArrayType(attributeType: AttributeType) {
-    return attributeType === AttributeType.OneToMany || attributeType === AttributeType.OneToPoly;
+    return attributeType === AttributeType.OneToMany
+      || attributeType === AttributeType.ManyToMany
+      || attributeType === AttributeType.OneToPoly;
   }
 
   private isObjectType(attributeType: AttributeType) {
@@ -59,6 +61,9 @@ export class MetaEntityTreeWalker {
   }
 
   private walkToArray(node: any, valueArray: [], metaEntity: MetaEntity, attribute: MetaAttribute) {
+    if (!Array.isArray(valueArray)) {
+      return;
+    }
     // determine the metaEntity type
     // recursively walk to the entity
     for(const nextValue of valueArray) {
@@ -67,6 +72,7 @@ export class MetaEntityTreeWalker {
       let nextMetaEntityName: string;
       switch (attribute.type) {
         case AttributeType.OneToMany:
+        case AttributeType.ManyToMany:
           nextMetaEntityName = attribute.relationshipTarget;
           break;
         case AttributeType.OneToPoly:

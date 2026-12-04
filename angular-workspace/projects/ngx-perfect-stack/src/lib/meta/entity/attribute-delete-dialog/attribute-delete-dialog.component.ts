@@ -27,7 +27,9 @@ export class AttributeDeleteDialogComponent implements OnInit {
               protected readonly metaEntityService: MetaEntityService ) { }
 
   ngOnInit(): void {
-    const disableDeleteDatabaseColumn = (this.attribute.type === AttributeType.OneToMany) || (this.attribute.type === AttributeType.OneToPoly);
+    const disableDeleteDatabaseColumn = (this.attribute.type === AttributeType.OneToMany)
+      || (this.attribute.type === AttributeType.ManyToMany)
+      || (this.attribute.type === AttributeType.OneToPoly);
     if(disableDeleteDatabaseColumn) {
       this.databaseColDeleteDisabled = true;
       this.databaseColDeleteReason = `disabled: ${this.attribute.type}`;

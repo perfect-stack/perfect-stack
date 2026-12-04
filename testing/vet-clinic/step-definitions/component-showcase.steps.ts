@@ -578,13 +578,6 @@ Then('the icon tool should display icon {string}', async function (this: UIWorld
 
 
 // Phase 3: Media, Geospatial & Data Tools
-Then('the media control should be visible', async function (this: UIWorld) {
-  if (!this.page) throw new Error('Playwright page is not initialized');
-  const el = this.page.locator('lib-media-control').first();
-  await el.waitFor({ state: 'visible', timeout: 15000 });
-  expect(await el.isVisible()).to.be.true;
-});
-
 Then('the media gallery control should be visible', async function (this: UIWorld) {
   if (!this.page) throw new Error('Playwright page is not initialized');
   const el = this.page.locator('lib-media-gallery-control').first();

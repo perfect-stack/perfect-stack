@@ -102,6 +102,7 @@ export class RuleService implements MetaEntityRuleValidator {
 
     if (
       attribute.type === AttributeType.OneToMany ||
+      attribute.type === AttributeType.ManyToMany ||
       attribute.type === AttributeType.OneToPoly
     ) {
       // This is an array type, so get the attribute value and iterate through the items in the array (if any)
@@ -113,7 +114,10 @@ export class RuleService implements MetaEntityRuleValidator {
           const nextEntity = attributeValue[i];
 
           let nextMetaEntity = null;
-          if (attribute.type === AttributeType.OneToMany) {
+          if (
+            attribute.type === AttributeType.OneToMany ||
+            attribute.type === AttributeType.ManyToMany
+          ) {
             nextMetaEntity = metaEntityMap.get(attribute.relationshipTarget);
             if (!nextMetaEntity) {
               throw new Error(

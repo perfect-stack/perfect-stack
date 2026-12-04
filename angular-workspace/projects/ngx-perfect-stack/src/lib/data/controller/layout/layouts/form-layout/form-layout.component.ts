@@ -146,4 +146,27 @@ export class FormLayoutComponent implements OnInit, OnChanges {
   isFormRow(row: CellAttribute[]) {
     return !(row && row.length === 1 && row[0].tool && row[0].tool.type === 'Map');
   }
+
+  shouldHideCell(cell: CellAttribute): boolean {
+    if (!cell || this.mode !== 'view' || !cell.hideWhenEmpty || cell.dataProvider || !cell.attribute?.name || !this.formGroup) {
+      return false;
+    }
+    const ctrl = this.formGroup.get(cell.attribute.name);
+    if (!ctrl) {
+      return true;
+    }
+    const ctrlAny = ctrl as any;
+    if (typeof ctrlAny.length === 'number') {
+      return ctrlAny.length === 0;
+    }
+    return !ctrl.value || (Array.isArray(ctrl.value) && ctrl.value.length === 0);
+  }
+
+  shouldHideRow(row: CellAttribute[]): boolean {
+    if (!row || row.length === 0) {
+      return false;
+    }
+    const populated = row.filter((c) => c && (c.attribute || c.tool || c.template || c.component));
+    return populated.length > 0 && populated.every((c) => this.shouldHideCell(c));
+  }
 }

@@ -25,6 +25,7 @@
         type="file"
         id="fileUploadInput"
         multiple
+        [attr.accept]="accept || null"
         (change)="onFileSelected($event)"
         style="display: none;"
         />

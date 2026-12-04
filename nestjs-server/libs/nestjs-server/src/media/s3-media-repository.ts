@@ -30,6 +30,28 @@ export class S3MediaRepository implements MediaRepositoryInterface {
         this.logger.log('Media BUCKET_NAME: ' + this.BUCKET_NAME);
     }
 
+    private parseBucketAndKey(filePath: string): { bucket: string; key: string } {
+        const trimmed = (filePath || '').trim();
+        const arnMatch = trimmed.match(/^arn:aws:s3:::([^/]+)\/(.+)$/i);
+        if (arnMatch) {
+            return {
+                bucket: arnMatch[1] || this.BUCKET_NAME,
+                key: arnMatch[2].replace(/^\/+/, ''),
+            };
+        }
+        const uriMatch = trimmed.match(/^s3:\/\/([^/]+)\/(.+)$/i);
+        if (uriMatch) {
+            return {
+                bucket: uriMatch[1] || this.BUCKET_NAME,
+                key: uriMatch[2].replace(/^\/+/, ''),
+            };
+        }
+        return {
+            bucket: this.BUCKET_NAME,
+            key: trimmed.replace(/^\/+/, ''),
+        };
+    }
+
     fileExists(filePath: string): Promise<boolean> {
         return Promise.resolve(false);
     }
@@ -38,8 +60,8 @@ export class S3MediaRepository implements MediaRepositoryInterface {
         if(filePath) {
             // TODO: should we validate that the file exists using S3 directly first?
             this.logger.log(`locateFile: ${filePath}`);
-            const resourceKey = filePath;
-            const command = new GetObjectCommand({Bucket: this.BUCKET_NAME, Key: resourceKey});
+            const { bucket, key } = this.parseBucketAndKey(filePath);
+            const command = new GetObjectCommand({Bucket: bucket, Key: key});
             return getSignedUrl(this.client, command, {expiresIn: 3600});
         }
         else {
@@ -74,17 +96,16 @@ export class S3MediaRepository implements MediaRepositoryInterface {
 
     async commitFile(filePath: string): Promise<string> {
         // check filePath is a temp path
-        console.log(`commitFile: ${filePath}`);
-        if(filePath.startsWith('Temp/')) {
-            // TODO: check file at filePath exists
-            const tempKey = filePath;
-            const finalKey = this.mediaUtils.convertTempPathToMediaPath(filePath); // e.g., Image/uuid.png
+        const { bucket, key } = this.parseBucketAndKey(filePath);
+        console.log(`commitFile: ${filePath} (bucket=${bucket}, key=${key})`);
+        if(key.startsWith('Temp/')) {
+            const tempKey = key;
+            const finalKey = this.mediaUtils.convertTempPathToMediaPath(key); // e.g., Image/uuid.png
 
             try {
                 // 2. Check if the temporary object exists using HeadObject
-                // This will throw an error (usually 'NotFound') if the object doesn't exist
                 const headCmd = new HeadObjectCommand({
-                    Bucket: this.BUCKET_NAME,
+                    Bucket: bucket,
                     Key: tempKey,
                 });
                 await this.client.send(headCmd);
@@ -92,18 +113,16 @@ export class S3MediaRepository implements MediaRepositoryInterface {
 
                 // 3. Copy the object from the temporary location to the final location
                 const copyCmd = new CopyObjectCommand({
-                    Bucket: this.BUCKET_NAME,
-                    CopySource: `${this.BUCKET_NAME}/${tempKey}`, // Must include bucket name in CopySource
-                    Key: finalKey, // Destination key
-                    // Optional: Add metadata directives, ACLs, etc. if needed
-                    // MetadataDirective: "COPY", // Copies metadata from source
+                    Bucket: bucket,
+                    CopySource: `${bucket}/${tempKey}`,
+                    Key: finalKey,
                 });
                 await this.client.send(copyCmd);
                 this.logger.log(`Successfully copied S3 object from ${tempKey} to ${finalKey}`);
 
                 // 4. IMPORTANT: Delete the temporary object after successful copy
                 const deleteCmd = new DeleteObjectCommand({
-                    Bucket: this.BUCKET_NAME,
+                    Bucket: bucket,
                     Key: tempKey,
                 });
                 await this.client.send(deleteCmd);
@@ -113,15 +132,11 @@ export class S3MediaRepository implements MediaRepositoryInterface {
                 return finalKey;
 
             } catch (error) {
-                // Check if the error is specifically because the temporary file wasn't found
-                // The error name for "Not Found" in SDK v3 is typically 'NotFound'
                 if (error.name === 'NotFound') {
                     this.logger.error(`Commit failed: Temporary S3 object "${tempKey}" does not exist.`);
-                    return null; // Indicate failure due to missing temp file
+                    return null;
                 } else {
-                    // Log any other unexpected errors during head, copy, or delete
                     this.logger.error(`Error committing S3 file from ${tempKey} to ${finalKey}:`, error);
-                    // Re-throw the error to be handled upstream
                     throw new Error(`Failed to commit file: ${error.message || 'Unknown S3 error'}`);
                 }
             }
@@ -132,32 +147,24 @@ export class S3MediaRepository implements MediaRepositoryInterface {
     }
 
     async deleteFile(filePath: string): Promise<void> {
-        // filePath here is the S3 object key
-        this.logger.warn(`Attempting to delete S3 object: ${filePath}`);
+        const { bucket, key } = this.parseBucketAndKey(filePath);
+        this.logger.warn(`Attempting to delete S3 object: ${key} (bucket=${bucket})`);
 
         const deleteCmd = new DeleteObjectCommand({
-            Bucket: this.BUCKET_NAME,
-            Key: filePath,
+            Bucket: bucket,
+            Key: key,
         });
 
         try {
-            // Send the command using the class's S3 client instance
             await this.client.send(deleteCmd);
-            this.logger.warn(`Successfully deleted S3 object: ${filePath}`);
+            this.logger.warn(`Successfully deleted S3 object: ${key}`);
         } catch (error) {
-            // It is acceptable if the file is already gone.
-            // Check for the specific error name (usually 'NotFound' or 'NoSuchKey' depending on context/version)
-            // For SDK v3, 'NotFound' is common for HeadObject, but DeleteObject might not error if the key doesn't exist,
-            // or it might throw a different error. Let's log a warning but not fail hard if it's likely a "not found" scenario.
-            // A more robust check might involve a HeadObject first, but that adds latency/cost.
-            if (error.name === 'NoSuchKey' || error.name === 'NotFound') { // Check common names for "not found"
-                this.logger.warn(`Attempted to delete S3 object, but it does not exist (or was already deleted): ${filePath}`);
-                // Resolve successfully as the desired state (object doesn't exist) is achieved.
+            if (error.name === 'NoSuchKey' || error.name === 'NotFound') {
+                this.logger.warn(`Attempted to delete S3 object, but it does not exist (or was already deleted): ${key}`);
                 return;
             } else {
-                // Log and re-throw other unexpected errors
-                this.logger.error(`Error deleting S3 object ${filePath}:`, error);
-                throw new Error(`Unable to delete file ${filePath}: ${error.message || 'Unknown S3 error'}`);
+                this.logger.error(`Error deleting S3 object ${key}:`, error);
+                throw new Error(`Unable to delete file ${key}: ${error.message || 'Unknown S3 error'}`);
             }
         }
     }
