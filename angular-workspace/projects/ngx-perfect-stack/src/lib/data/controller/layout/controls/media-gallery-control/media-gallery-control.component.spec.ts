@@ -273,4 +273,68 @@ describe('MediaGalleryControlComponent', () => {
     localComponent.openLightbox(localComponent.pageItems[1]);
     expect(localComponent.activeLightboxItem).toBeNull();
   });
+
+  it('should render link-styled Add Media triggers with add_circle icon in compact empty, placeholder, and populated states', () => {
+    const emptyMediaGroup = () =>
+      new FormGroup({
+        media: new FormArray([]),
+      });
+
+    // 1. Compact empty in edit mode (hideWhenEmpty: true)
+    component.mode = 'edit';
+    component.cell = {
+      width: '12',
+      height: '1',
+      hideWhenEmpty: true,
+      attribute: { name: 'media', relationshipTarget: 'Media' } as any,
+    };
+    component.formGroup = emptyMediaGroup();
+    fixture.detectChanges();
+
+    let addBtn = fixture.nativeElement.querySelector('[data-testid="gallery-add-media-btn"]') as HTMLElement | null;
+    expect(addBtn).not.toBeNull();
+    expect(addBtn!.tagName).toBe('A');
+    expect(addBtn!.classList).toContain('text-primary');
+    expect(addBtn!.textContent).toContain('add_circle');
+    expect(addBtn!.textContent).toContain('Add Media');
+
+    // 2. Default empty placeholder in edit mode (hideWhenEmpty: false)
+    component.cell = {
+      width: '12',
+      height: '1',
+      hideWhenEmpty: false,
+      attribute: { name: 'media', relationshipTarget: 'Media' } as any,
+    };
+    component.ngOnChanges({
+      cell: { previousValue: null, currentValue: component.cell, firstChange: false, isFirstChange: () => false },
+    });
+    fixture.detectChanges();
+
+    addBtn = fixture.nativeElement.querySelector('[data-testid="gallery-add-media-btn"]') as HTMLElement | null;
+    expect(addBtn).not.toBeNull();
+    expect(addBtn!.tagName).toBe('A');
+    expect(addBtn!.classList).toContain('text-primary');
+    expect(addBtn!.textContent).toContain('add_circle');
+
+    // 3. Populated gallery toolbar in edit mode
+    component.formGroup = new FormGroup({
+      media: new FormArray([
+        new FormGroup({
+          id: new FormControl('m-1'),
+          path: new FormControl('ev-1/m-1.jpg'),
+        }),
+      ]),
+    });
+    component.ngOnChanges({
+      formGroup: { previousValue: null, currentValue: component.formGroup, firstChange: false, isFirstChange: () => false },
+    });
+    fixture.detectChanges();
+
+    addBtn = fixture.nativeElement.querySelector('.gallery-toolbar [data-testid="gallery-add-media-btn"]') as HTMLElement | null;
+    expect(addBtn).not.toBeNull();
+    expect(addBtn!.tagName).toBe('A');
+    expect(addBtn!.classList).toContain('text-primary');
+    expect(addBtn!.textContent).toContain('add_circle');
+    expect(addBtn!.textContent).toContain('Add Media');
+  });
 });

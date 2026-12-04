@@ -1,14 +1,15 @@
 @if (!isHiddenWhenEmptyInView) {
   <div class="media-gallery-container" [attr.data-testid]="'field-media-gallery'">
     @if (isCompactEmptyInEdit) {
-      <button
-        type="button"
-        class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+      <a
+        class="text-primary text-decoration-none d-inline-flex align-items-center gap-1 gallery-add-media-link"
         (click)="onUpload()"
+        role="button"
+        style="cursor: pointer;"
         [attr.data-testid]="'gallery-add-media-btn'">
-        <span class="material-symbols-outlined" style="font-size: 16px;">add_a_photo</span>
+        <span class="material-symbols-outlined icon-filled align-middle">add_circle</span>
         <span>Add Media</span>
-      </button>
+      </a>
     }
 
     @if (totalItems === 0 && !cell?.hideWhenEmpty) {
@@ -16,30 +17,32 @@
         <span class="material-symbols-outlined text-secondary d-block" style="font-size: 64px;">photo_library</span>
         <p class="text-muted mt-2 mb-0">No media files available</p>
         @if (isEditable) {
-          <button
-            type="button"
-            class="btn btn-outline-primary btn-sm mt-3 d-inline-flex align-items-center gap-1"
+          <a
+            class="text-primary text-decoration-none d-inline-flex align-items-center gap-1 mt-3 gallery-add-media-link"
             (click)="onUpload()"
+            role="button"
+            style="cursor: pointer;"
             [attr.data-testid]="'gallery-add-media-btn'">
-            <span class="material-symbols-outlined" style="font-size: 16px;">add_a_photo</span>
+            <span class="material-symbols-outlined icon-filled align-middle">add_circle</span>
             <span>Add Media</span>
-          </button>
+          </a>
         }
       </div>
     }
 
     @if (totalItems > 0) {
       <div class="gallery-toolbar d-flex justify-content-between align-items-center mb-2 gap-2">
-        <div>
+        <div class="gallery-add-media-slot">
           @if (isEditable) {
-            <button
-              type="button"
-              class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+            <a
+              class="text-primary text-decoration-none d-inline-flex align-items-center gap-1 gallery-add-media-link"
               (click)="onUpload()"
+              role="button"
+              style="cursor: pointer;"
               [attr.data-testid]="'gallery-add-media-btn'">
-              <span class="material-symbols-outlined" style="font-size: 16px;">add_a_photo</span>
+              <span class="material-symbols-outlined icon-filled align-middle">add_circle</span>
               <span>Add Media</span>
-            </button>
+            </a>
           }
         </div>
         <div class="btn-group btn-group-sm" role="group" aria-label="Grid layout rows">

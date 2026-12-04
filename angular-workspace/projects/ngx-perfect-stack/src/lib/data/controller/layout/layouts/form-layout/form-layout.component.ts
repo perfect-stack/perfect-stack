@@ -1,7 +1,7 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { Observable, of, switchMap } from 'rxjs';
 import { UntypedFormGroup } from '@angular/forms';
-import { Cell, LabelLayoutType, Template } from '../../../../../domain/meta.page';
+import { Cell, ComponentType, LabelLayoutType, Template, TemplateType } from '../../../../../domain/meta.page';
 import { AttributeType, MetaEntity } from '../../../../../domain/meta.entity';
 import { CellAttribute } from '../../../../../meta/page/meta-page-service/meta-page.service';
 import { MetaEntityService } from '../../../../../meta/entity/meta-entity-service/meta-entity.service';
@@ -168,5 +168,16 @@ export class FormLayoutComponent implements OnInit, OnChanges {
     }
     const populated = row.filter((c) => c && (c.attribute || c.tool || c.template || c.component));
     return populated.length > 0 && populated.every((c) => this.shouldHideCell(c));
+  }
+
+  isInlineActionsRow(row: CellAttribute[]): boolean {
+    if (!row || row.length < 2) {
+      return false;
+    }
+    const hasFormList = row.some((c) => c?.template?.type === TemplateType.formList);
+    const hasMediaGallery = row.some(
+      (c) => c?.component === ComponentType.MediaGallery || c?.component === 'MediaGallery'
+    );
+    return (hasFormList && hasMediaGallery) || row.some((c) => c?.options === 'inlineActions');
   }
 }

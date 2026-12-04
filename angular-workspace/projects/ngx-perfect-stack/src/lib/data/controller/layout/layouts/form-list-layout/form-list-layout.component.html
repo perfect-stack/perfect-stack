@@ -77,16 +77,16 @@
     }
 
     @if (attributes.length === 0) {
-      <div class="text-muted p-3 border rounded text-center my-2">
+      <div class="form-list-empty text-muted p-3 border rounded text-center my-2">
         No items recorded yet.
       </div>
     }
 
     @if (mode === 'edit') {
-      <div class="d-flex mt-2">
-        <a class="text-primary" (click)="onAddRow()" id="addRowBtn" [attr.data-testid]="'btn-add-row'" role="button" style="cursor: pointer;">
+      <div class="d-flex mt-2 form-list-add-action">
+        <a class="text-primary text-decoration-none d-inline-flex align-items-center gap-1" (click)="onAddRow()" id="addRowBtn" [attr.data-testid]="'btn-add-row'" role="button" style="cursor: pointer;">
           <span class="material-symbols-outlined icon-filled align-middle">add_circle</span>
-          Add {{ metaEntity?.name || 'item' }}
+          <span>Add {{ metaEntity?.name || 'item' }}</span>
         </a>
       </div>
     }

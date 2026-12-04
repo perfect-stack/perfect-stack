@@ -8,48 +8,96 @@
       @for (row of cells; track $index) {
         @if (!shouldHideRow(row)) {
           <div class="row" [ngClass]="{'form-row': isFormRow(row)}">
-            @for (cell of row; track (cell?.attribute?.name || cell?.tool?.type || $index)) {
-              @if (!shouldHideCell(cell)) {
-                <div [class]="getCSS(cell)">
-                  @if (cell && isShowLabel(cell)) {
-                    @if (isShowLabelTop(cell)) {
-                      @if (cell.attribute) {
-                        <lib-label [mode]="mode" [cell]="cell" [metaEntity]="metaEntity" [attribute]="cell.attribute" [idSuffix]="idSuffix"></lib-label>
-                      }
-                      <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
-                    }
-                    @if (isShowLabelLeft(cell)) {
-                      <div class="row">
-                        <div class="col-4">
-                          @if (cell.attribute) {
-                            <lib-label [mode]="mode" [cell]="cell" [metaEntity]="metaEntity" [attribute]="cell.attribute" [idSuffix]="idSuffix"></lib-label>
+            @if (isInlineActionsRow(row)) {
+              <div class="col-12">
+                <div class="inline-actions-flow">
+                  @for (cell of row; track (cell?.attribute?.name || cell?.tool?.type || $index)) {
+                    @if (!shouldHideCell(cell)) {
+                      <div class="inline-actions-cell">
+                        @if (cell && isShowLabel(cell)) {
+                          @if (isShowLabelTop(cell)) {
+                            @if (cell.attribute) {
+                              <lib-label [mode]="mode" [cell]="cell" [metaEntity]="metaEntity" [attribute]="cell.attribute" [idSuffix]="idSuffix"></lib-label>
+                            }
+                            <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
                           }
-                        </div>
-                        <div class="col-8">
+                          @if (isShowLabelLeft(cell)) {
+                            <div class="row">
+                              <div class="col-4">
+                                @if (cell.attribute) {
+                                  <lib-label [mode]="mode" [cell]="cell" [metaEntity]="metaEntity" [attribute]="cell.attribute" [idSuffix]="idSuffix"></lib-label>
+                                }
+                              </div>
+                              <div class="col-8">
+                                <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
+                              </div>
+                            </div>
+                          }
+                          @if (!isShowLabelLeft(cell) && !isShowLabelTop(cell)) {
+                            Unknown Label Layout
+                          }
+                        }
+                        @if (cell && !isShowLabel(cell)) {
                           <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
-                        </div>
+                        }
+                        @if (mode !== 'view' && cell.footerHtml) {
+                          <div [innerHtml]="cell.footerHtml">WOOF</div>
+                        }
+                        @if (cell.template && cell.template.binding && !cell.attribute) {
+                          @if (debugService.ON) {
+                            [NESTED]
+                          }
+                          <lib-layout-outlet [mode]="mode" [ctx]="ctx" [template]="cell.template" [formGroup]="formGroup" [relationshipProperty]="cell.template.binding" [idSuffix]="idSuffix"></lib-layout-outlet>
+                        }
                       </div>
                     }
-                    @if (!isShowLabelLeft(cell) && !isShowLabelTop(cell)) {
-                      Unknown Label Layout
-                    }
-                  }
-                  @if (cell && !isShowLabel(cell)) {
-                    <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
-                  }
-                  @if (mode !== 'view' && cell.footerHtml) {
-                    <div [innerHtml]="cell.footerHtml">WOOF</div>
-                  }
-                  <!-- If the cell has it's own template and is not handled by lib-cell/lib-one-to-many-control (i.e. !cell.attribute),
-                  then we recursively nest the template inside of the cell. Which means we need to pass down the formGroup of the cell
-                  and name of the property for that formGroup -->
-                  @if (cell.template && cell.template.binding && !cell.attribute) {
-                    @if (debugService.ON) {
-                      [NESTED]
-                    }
-                    <lib-layout-outlet [mode]="mode" [ctx]="ctx" [template]="cell.template" [formGroup]="formGroup" [relationshipProperty]="cell.template.binding" [idSuffix]="idSuffix"></lib-layout-outlet>
                   }
                 </div>
+              </div>
+            } @else {
+              @for (cell of row; track (cell?.attribute?.name || cell?.tool?.type || $index)) {
+                @if (!shouldHideCell(cell)) {
+                  <div [class]="getCSS(cell)">
+                    @if (cell && isShowLabel(cell)) {
+                      @if (isShowLabelTop(cell)) {
+                        @if (cell.attribute) {
+                          <lib-label [mode]="mode" [cell]="cell" [metaEntity]="metaEntity" [attribute]="cell.attribute" [idSuffix]="idSuffix"></lib-label>
+                        }
+                        <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
+                      }
+                      @if (isShowLabelLeft(cell)) {
+                        <div class="row">
+                          <div class="col-4">
+                            @if (cell.attribute) {
+                              <lib-label [mode]="mode" [cell]="cell" [metaEntity]="metaEntity" [attribute]="cell.attribute" [idSuffix]="idSuffix"></lib-label>
+                            }
+                          </div>
+                          <div class="col-8">
+                            <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
+                          </div>
+                        </div>
+                      }
+                      @if (!isShowLabelLeft(cell) && !isShowLabelTop(cell)) {
+                        Unknown Label Layout
+                      }
+                    }
+                    @if (cell && !isShowLabel(cell)) {
+                      <lib-cell [mode]="mode" [ctx]="ctx" [cell]="cell" [formGroup]="formGroup" [idSuffix]="idSuffix"></lib-cell>
+                    }
+                    @if (mode !== 'view' && cell.footerHtml) {
+                      <div [innerHtml]="cell.footerHtml">WOOF</div>
+                    }
+                    <!-- If the cell has it's own template and is not handled by lib-cell/lib-one-to-many-control (i.e. !cell.attribute),
+                    then we recursively nest the template inside of the cell. Which means we need to pass down the formGroup of the cell
+                    and name of the property for that formGroup -->
+                    @if (cell.template && cell.template.binding && !cell.attribute) {
+                      @if (debugService.ON) {
+                        [NESTED]
+                      }
+                      <lib-layout-outlet [mode]="mode" [ctx]="ctx" [template]="cell.template" [formGroup]="formGroup" [relationshipProperty]="cell.template.binding" [idSuffix]="idSuffix"></lib-layout-outlet>
+                    }
+                  </div>
+                }
               }
             }
           </div>
