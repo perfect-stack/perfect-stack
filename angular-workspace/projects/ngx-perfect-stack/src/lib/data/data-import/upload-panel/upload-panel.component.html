@@ -33,7 +33,7 @@
 
         @if (param.type === 'entity-select') {
           <select class="form-select" [(ngModel)]="parameterValues[param.name]" (change)="onParameterChange(param)" [disabled]="hasUploadedFile">
-            <option [ngValue]="null" disabled>Select {{param.label}}...</option>
+            <option [ngValue]="null" [disabled]="param.required"></option>
             @for (opt of parameterEntityOptions[param.name]; track opt.id) {
               <option [ngValue]="opt.id">{{getParamOptionLabel(param, opt)}}</option>
             }
@@ -42,7 +42,7 @@
 
         @if (param.type === 'select') {
           <select class="form-select" [(ngModel)]="parameterValues[param.name]" (change)="onParameterChange(param)" [disabled]="hasUploadedFile">
-            <option [ngValue]="null" disabled>Select {{param.label}}...</option>
+            <option [ngValue]="null" [disabled]="param.required"></option>
             @for (opt of param.options; track opt.value) {
               <option [ngValue]="opt.value">{{opt.label}}</option>
             }

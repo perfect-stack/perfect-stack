@@ -55,9 +55,9 @@
             </td>
             <td>
               <select class="form-select" [(ngModel)]="dataQuery.orderByDir">
+                <option [ngValue]="null"></option>
                 <option [ngValue]="'ASC'">ASC</option>
                 <option [ngValue]="'DESC'">DESC</option>
-                <option [ngValue]="null"></option>
               </select>
             </td>
             <td>

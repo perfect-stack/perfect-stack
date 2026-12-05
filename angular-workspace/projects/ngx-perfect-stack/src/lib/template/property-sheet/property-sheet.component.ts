@@ -52,18 +52,18 @@ export class PropertySheetComponent implements OnInit, OnDestroy {
   }
 
   getMetaEntity(property: any, metaEntityOptions: MetaEntity[]) {
-    return metaEntityOptions.find(me => me.name === this.editEvent.source[property.name]);
+    return metaEntityOptions.find(me => me.name === this.editEvent.source[property.name]) ?? null;
   }
 
   onEntityChange(property: any, $event: any) {
-    this.editEvent.source[property.name] = $event.name;
+    this.editEvent.source[property.name] = $event ? $event.name : null;
   }
 
   getMetaPage(property: any, metaPageOptions: MetaPage[]) {
-    return metaPageOptions.find(mp => mp.name === this.editEvent.source[property.name]);
+    return metaPageOptions.find(mp => mp.name === this.editEvent.source[property.name]) ?? null;
   }
 
   onMetaPageChange(property: any, $event: any) {
-    this.editEvent.source[property.name] = $event.name;
+    this.editEvent.source[property.name] = $event ? $event.name : null;
   }
 }

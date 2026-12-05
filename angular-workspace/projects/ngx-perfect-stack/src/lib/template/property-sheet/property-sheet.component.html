@@ -22,6 +22,7 @@
                   @case (PropertyType.string) {
                     @if (property.options) {
                       <select class="property-editor w-100" [(ngModel)]="editEvent.source[property.name]">
+                        <option [ngValue]="null"></option>
                         @for (o of getOptions(property.options); track o) {
                           <option [ngValue]="o">{{o}}</option>
                         }
@@ -36,9 +37,9 @@
                   }
                   @case (PropertyType.boolean) {
                     <select class="property-editor w-100" [(ngModel)]="editEvent.source[property.name]">
+                      <option [ngValue]="null"></option>
                       <option [ngValue]="true">true</option>
                       <option [ngValue]="false">false</option>
-                      <option [ngValue]="null"></option>
                     </select>
                   }
                   @case (PropertyType.route) {
@@ -46,6 +47,7 @@
                   }
                   @case (PropertyType.metaEntity) {
                     <select class="property-editor w-100" [ngModel]="getMetaEntity(property, metaEntityOptions)"  (ngModelChange)="onEntityChange(property, $event)">
+                      <option [ngValue]="null"></option>
                       @for (me of metaEntityOptions; track me.name) {
                         <option [ngValue]="me">{{me.name}}</option>
                       }
@@ -55,6 +57,7 @@
                     <select class="property-editor w-100"
                       [ngModel]="getMetaPage(property, metaPageOptions)"
                       (ngModelChange)="onMetaPageChange(property, $event)">
+                      <option [ngValue]="null"></option>
                       @for (mp of metaPageOptions; track mp.name) {
                         <option [ngValue]="mp">{{mp.name}}</option>
                       }

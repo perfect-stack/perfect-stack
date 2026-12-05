@@ -320,4 +320,57 @@ describe('AssertionControlComponent', () => {
       expect(deleteBtn).toBeNull();
     });
   });
+
+  describe('select dropdown blank top options', () => {
+    it('should render blank top option without Choose... in Field Enumeration mode', () => {
+      const enumType: AssertionType = {
+        id: 'type-sex',
+        assertion_type_name: 'Sex',
+        assertion_value_class: AssertionValueClass.Enumeration,
+        assertion_value_enum_options: 'Female | Male',
+      };
+      component.assertionType = enumType;
+      component.layoutStyle = 'Field';
+      component.mode = 'edit';
+      component.ngOnChanges({ assertionType: new SimpleChange(null, enumType, false) });
+      fixture.detectChanges();
+
+      const options = Array.from(fixture.nativeElement.querySelectorAll('select option')) as HTMLOptionElement[];
+      expect(options.map((o) => o.textContent?.trim())).toEqual(['', 'Female', 'Male']);
+    });
+
+    it('should render blank top option without Choose... in Field Boolean mode', () => {
+      const boolType: AssertionType = {
+        id: 'type-bool',
+        assertion_type_name: 'Present',
+        assertion_value_class: AssertionValueClass.Boolean,
+      };
+      component.assertionType = boolType;
+      component.formGroup.addControl('assertion_value_boolean', new UntypedFormControl(null));
+      component.layoutStyle = 'Field';
+      component.mode = 'edit';
+      component.ngOnChanges({ assertionType: new SimpleChange(null, boolType, false) });
+      fixture.detectChanges();
+
+      const options = Array.from(fixture.nativeElement.querySelectorAll('select option')) as HTMLOptionElement[];
+      expect(options.map((o) => o.textContent?.trim())).toEqual(['', 'Yes', 'No']);
+    });
+
+    it('should render blank top option without dash in Table Enumeration mode', () => {
+      const enumType: AssertionType = {
+        id: 'type-sex',
+        assertion_type_name: 'Sex',
+        assertion_value_class: AssertionValueClass.Enumeration,
+        assertion_value_enum_options: 'Female | Male',
+      };
+      component.assertionType = enumType;
+      component.layoutStyle = 'Table';
+      component.mode = 'edit';
+      component.ngOnChanges({ assertionType: new SimpleChange(null, enumType, false) });
+      fixture.detectChanges();
+
+      const options = Array.from(fixture.nativeElement.querySelectorAll('select option')) as HTMLOptionElement[];
+      expect(options.map((o) => o.textContent?.trim())).toEqual(['', 'Female', 'Male']);
+    });
+  });
 });

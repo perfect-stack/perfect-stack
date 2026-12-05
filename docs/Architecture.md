@@ -260,7 +260,26 @@ The `Job` Meta Entity tracks structured execution metrics and metadata:
 
 ---
 
-## 8. Architecture Evolution Rule
+## 8. UI Design Conventions
+
+### 8.1. Select Dropdowns
+All native `<select>` dropdowns across [`ngx-perfect-stack`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib) must follow three consistency rules:
+
+1. **Null / Blank Option at the Top**:
+   - Place the unset `<option [ngValue]="null"></option>` (or `<option value=""></option>` where string empty-value binding is used) as the first option before the `@for` options loop so every dropdown shares a consistent layout and selection order.
+2. **Open Downwards by Preference**:
+   - Dropdown menus should open downward whenever viewport space allows.
+   - On macOS, native `<select>` popups anchor the **currently selected `<option>`** over the control box (`selectedIndex === 0` opens downward; `selectedIndex === last` opens upward; `selectedIndex === -1` falls back to downward), whereas Windows native `<select>` opens downward by default unless near the bottom edge of the viewport.
+   - Placing the `null` option at index `0` **and** normalizing unset form values (`''` / `undefined` $\rightarrow$ `null` in `writeValue`, as in `EnumerationControlComponent`, or initializing properties to `null`) ensures `selectedIndex` resolves to `0` rather than the bottom or mismatched state, producing consistent downward popups on both macOS and Windows.
+3. **No Placeholder or Help Text**:
+   - Leave the null `<option>` empty rather than displaying clutter such as `-- Select ... --`, `Choose...`, `Select ...`, or `-`.
+   - **Exceptions**: Explicit option labels are only used where they convey active runtime status or distinct domain filter semantics—for example, transient `Loading ...` feedback while async options load in `SelectControlComponent`, or an explicit `"All"` filter option in `TreeToolComponent`.
+
+These conventions are enforced across data entry and metadata/template designer selectors including `SelectControlComponent`, `EnumerationControlComponent`, `AssertionControlComponent`, `ColourBandDialogComponent`, `UploadPanelComponent`, `PropertySheetComponent`, `DataQueryMapComponent`, `MetaRoleEditComponent`, `MetaEntityEditComponent`, `TemplateOptionsModalComponent`, and `CellSettingsComponent`.
+
+---
+
+## 9. Architecture Evolution Rule
 Whenever:
 1. New core modules or services are added to `nestjs-server` or `ngx-perfect-stack`,
 2. Metadata schemas (attributes, page layout conventions, rule engines) are modified, or

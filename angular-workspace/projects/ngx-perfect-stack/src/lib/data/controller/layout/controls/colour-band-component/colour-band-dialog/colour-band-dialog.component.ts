@@ -39,9 +39,9 @@ export class ColourBandDialogComponent implements OnInit {
 
   public colourBand = "";
 
-  firstColour: string = "";
+  firstColour: string | null = null;
   identifier: string = "";
-  secondColour: string = "";
+  secondColour: string | null = null;
 
   constructor(public activeModal: NgbActiveModal) {
   }
@@ -55,24 +55,24 @@ export class ColourBandDialogComponent implements OnInit {
 
       const onIndex = tokens.indexOf('on');
       if(onIndex >= 0) {
-        this.firstColour = (0 < tokens.length) ? tokens[0] : '';
+        this.firstColour = (0 < tokens.length) ? tokens[0] : null;
         this.identifier = (onIndex - 1) < tokens.length ? tokens[onIndex - 1] : '';
-        this.secondColour = (onIndex + 1 < tokens.length) ? tokens[onIndex + 1] : '';
+        this.secondColour = (onIndex + 1 < tokens.length) ? tokens[onIndex + 1] : null;
       }
       else {
-        this.firstColour = (0 < tokens.length) ? tokens[0] : '';
+        this.firstColour = (0 < tokens.length) ? tokens[0] : null;
         this.identifier = (1 < tokens.length) ? tokens[1] : '';
-        this.secondColour = (2 < tokens.length) ? tokens[2] : '';
+        this.secondColour = (2 < tokens.length) ? tokens[2] : null;
       }
     }
   }
 
 
-  onSelectFirstColour(colour: string) {
+  onSelectFirstColour(colour: string | null) {
     this.firstColour = colour;
   }
 
-  onSelectSecondColour(colour: string) {
+  onSelectSecondColour(colour: string | null) {
     this.secondColour = colour;
   }
 
@@ -81,7 +81,7 @@ export class ColourBandDialogComponent implements OnInit {
   }
 
   onAdd() {
-    const value = `${this.firstColour} ${this.identifier.toUpperCase()} on ${this.secondColour}`.trim();
+    const value = `${this.firstColour || ''} ${this.identifier.toUpperCase()} on ${this.secondColour || ''}`.trim();
     this.activeModal.close(value);
   }
 

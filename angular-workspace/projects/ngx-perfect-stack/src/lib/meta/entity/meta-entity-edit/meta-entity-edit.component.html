@@ -148,6 +148,7 @@
                         </td>
                         <td>
                           <select class="form-select" formControlName="comparisonOperator">
+                            <option value=""></option>
                             @for (o of getComparisonOperatorOptions(); track o) {
                               <option [ngValue]="o">{{o}}</option>
                             }

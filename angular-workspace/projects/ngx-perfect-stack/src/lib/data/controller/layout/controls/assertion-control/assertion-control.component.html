@@ -76,7 +76,7 @@
                       class="form-select"
                       [id]="inputId"
                       formControlName="assertion_value_text">
-                      <option value="">Choose...</option>
+                      <option value=""></option>
                       @for (opt of enumOptions; track opt) {
                         <option [value]="opt">{{ opt }}</option>
                       }
@@ -116,7 +116,7 @@
                       class="form-select"
                       [id]="inputId"
                       formControlName="assertion_value_boolean">
-                      <option [ngValue]="null">Choose...</option>
+                      <option [ngValue]="null"></option>
                       <option [ngValue]="true">Yes</option>
                       <option [ngValue]="false">No</option>
                     </select>
@@ -229,7 +229,7 @@
               @case ('Enumeration') {
                 @if (mode === 'edit') {
                   <select class="form-select form-select-sm" style="min-width: 120px;" formControlName="assertion_value_text">
-                    <option value="">-</option>
+                    <option value=""></option>
                     @for (opt of enumOptions; track opt) {
                       <option [value]="opt">{{ opt }}</option>
                     }

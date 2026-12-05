@@ -16,6 +16,7 @@
             <div class="col-2">
               <label class="form-label" for="inherits">Inherits</label>
               <select class="form-select" id="inherits" formControlName="inherits">
+                <option [ngValue]="null"></option>
                 @for (o of inheritsOptions; track o) {
                   <option [ngValue]="o.name">{{o.name}}</option>
                 }

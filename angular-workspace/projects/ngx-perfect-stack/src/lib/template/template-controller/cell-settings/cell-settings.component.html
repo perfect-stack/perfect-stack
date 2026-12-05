@@ -11,6 +11,7 @@
         <label for="componentType">Component type</label>
         <div class="input-group">
           <select id="componentType" class="form-select" name="componentType" formControlName="componentType">
+            <option value=""></option>
             @for (o of getComponentTypeOptions(); track o) {
               <option [ngValue]="o">{{o}}</option>
             }
@@ -22,6 +23,7 @@
           <label for="secondaryAttributeName">Secondary attribute from {{metaEntity.name}}</label>
           <div class="input-group">
             <select id="secondaryAttributeName" class="form-select" name="secondaryAttributeName" formControlName="secondaryAttributeName">
+              <option value=""></option>
               @for (o of attributeNames; track o) {
                 <option [ngValue]="o">{{o}}</option>
               }

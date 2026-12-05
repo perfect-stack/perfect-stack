@@ -25,11 +25,13 @@
       @if (template.type === 'table') {
         <label class="me-2" for="orderByName">Order by</label>
         <select class="form-select mb-1" id="orderByName" name="orderByName" [(ngModel)]="template.orderByName">
+          <option [ngValue]="null"></option>
           @for (o of getOrderByNameOptions(); track o) {
             <option [ngValue]="o">{{o}}</option>
           }
         </select>
         <select class="form-select" id="orderByDir" name="orderByDir" [(ngModel)]="template.orderByDir">
+          <option [ngValue]="null"></option>
           @for (o of getOrderByDirOptions(); track o) {
             <option [ngValue]="o">{{o}}</option>
           }

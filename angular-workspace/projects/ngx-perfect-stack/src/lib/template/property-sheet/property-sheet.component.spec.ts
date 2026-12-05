@@ -91,4 +91,39 @@ describe('PropertySheetComponent', () => {
     const titleEl = compiled.querySelector('h4');
     expect(titleEl?.textContent).toContain('Cell Properties');
   });
+
+  it('should place blank null option at top of boolean selects and safely clear metaEntity/metaPage on null', async () => {
+    const source: any = {
+      showHeading: true,
+      metaEntityName: 'Person',
+      metaPageName: 'Person.view_edit',
+    };
+    const propList: any[] = [
+      { name: 'showHeading', type: 'boolean' },
+      { name: 'metaEntityName', type: 'metaEntity' },
+      { name: 'metaPageName', type: 'metaPage' },
+    ];
+
+    propertySheetService.editWithPropertyList('Template', source, propList);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const selects = Array.from(fixture.nativeElement.querySelectorAll('select')) as HTMLSelectElement[];
+    expect(selects.length).toBe(3);
+
+    const boolOptions = Array.from(selects[0].querySelectorAll('option')).map((o) => o.textContent?.trim());
+    expect(boolOptions).toEqual(['', 'true', 'false']);
+
+    const entityOptions = Array.from(selects[1].querySelectorAll('option')).map((o) => o.textContent?.trim());
+    expect(entityOptions).toEqual(['', 'Person']);
+
+    const pageOptions = Array.from(selects[2].querySelectorAll('option')).map((o) => o.textContent?.trim());
+    expect(pageOptions).toEqual(['', 'Person.view_edit']);
+
+    component.onEntityChange(propList[1], null);
+    component.onMetaPageChange(propList[2], null);
+    expect(source.metaEntityName).toBeNull();
+    expect(source.metaPageName).toBeNull();
+  });
 });
