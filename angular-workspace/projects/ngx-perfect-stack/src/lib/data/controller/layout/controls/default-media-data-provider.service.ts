@@ -6,7 +6,6 @@ import { UntypedFormArray, UntypedFormGroup } from '@angular/forms';
 import { FormContext } from '../../../../data/data-edit/form-service/form.service';
 import { CellAttribute } from '../../../../meta/page/meta-page-service/meta-page.service';
 import { NgxPerfectStackConfig, STACK_CONFIG } from '../../../../ngx-perfect-stack-config';
-import { withDIY } from '../../../../authentication/auth-interceptor';
 import {
   MediaDataProvider,
   MediaImageStatus,
@@ -95,19 +94,16 @@ export class DefaultMediaDataProvider implements MediaDataProvider {
     const locateUrl = `${this.stackConfig.apiUrl}/media/locate/${path}`;
     return this.http.get(locateUrl, { responseType: 'text' }).pipe(
       switchMap((downloadPath: string) => {
-        if (!downloadPath) {
+        const trimmedPath = (downloadPath || '').trim();
+        if (!trimmedPath) {
           return throwError(() => new Error(`[DefaultMediaDataProvider] Unable to locate file: ${path}`));
         }
-        const isPresigned = downloadPath.startsWith('http');
-        const finalUrl = isPresigned
-          ? downloadPath
-          : `${this.stackConfig.apiUrl}/media${downloadPath}`;
+        if (/^https?:\/\//i.test(trimmedPath)) {
+          return of(trimmedPath);
+        }
 
-        const options = isPresigned
-          ? { responseType: 'blob' as const, context: withDIY() }
-          : { responseType: 'blob' as const };
-
-        return this.http.get(finalUrl, options).pipe(
+        const finalUrl = `${this.stackConfig.apiUrl}/media${trimmedPath}`;
+        return this.http.get(finalUrl, { responseType: 'blob' as const }).pipe(
           map(blob => {
             const rawUrl = URL.createObjectURL(blob);
             return this.sanitizer.bypassSecurityTrustUrl(rawUrl);

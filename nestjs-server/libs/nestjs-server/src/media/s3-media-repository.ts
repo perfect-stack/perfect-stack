@@ -21,12 +21,18 @@ export class S3MediaRepository implements MediaRepositoryInterface {
     private readonly logger = new Logger(S3MediaRepository.name);
 
     readonly BUCKET_NAME;
-    readonly client = new S3Client({});
+    readonly client: S3Client;
 
 
     constructor(protected configService: ConfigService,
                 protected mediaUtils: MediaUtils) {
         this.BUCKET_NAME = configService.get('MEDIA_BUCKET_NAME');
+        const region = configService.get('MEDIA_BUCKET_REGION');
+        this.client = new S3Client({
+            ...(region ? { region } : {}),
+            requestChecksumCalculation: 'WHEN_REQUIRED',
+            responseChecksumValidation: 'WHEN_REQUIRED',
+        });
         this.logger.log('Media BUCKET_NAME: ' + this.BUCKET_NAME);
     }
 

@@ -58,4 +58,44 @@ describe('DefaultMediaDataProvider', () => {
       { status: 403, statusText: 'Forbidden' },
     );
   });
+
+  it('returns presigned http(s) URLs directly without fetching a Blob', (done) => {
+    const presignedUrl = 'https://test-capture-media-au.s3.ap-southeast-6.amazonaws.com/ev-1/m-3.jpg?X-Amz-Signature=abc';
+
+    provider.resolveUrl({ id: 'm-3', path: 'ev-1/m-3.jpg' }, null, {} as any).subscribe({
+      next: (resolved) => {
+        expect(resolved).toBe(presignedUrl);
+        done();
+      },
+      error: (err) => fail(`Unexpected error: ${err}`),
+    });
+
+    const locateReq = httpMock.expectOne('http://test/api/media/locate/ev-1/m-3.jpg');
+    expect(locateReq.request.method).toBe('GET');
+    locateReq.flush(presignedUrl);
+
+    httpMock.expectNone(presignedUrl);
+  });
+
+  it('fetches relative download paths as a Blob and returns a SafeUrl', (done) => {
+    const blob = new Blob(['image-bytes'], { type: 'image/jpeg' });
+    const createObjectUrlSpy = spyOn(URL, 'createObjectURL').and.returnValue('blob:http://test/mock-id');
+
+    provider.resolveUrl({ id: 'm-4', path: 'ev-1/m-4.jpg' }, null, {} as any).subscribe({
+      next: (resolved) => {
+        expect(createObjectUrlSpy).toHaveBeenCalledWith(blob);
+        expect(String(resolved)).toContain('blob:http://test/mock-id');
+        done();
+      },
+      error: (err) => fail(`Unexpected error: ${err}`),
+    });
+
+    const locateReq = httpMock.expectOne('http://test/api/media/locate/ev-1/m-4.jpg');
+    locateReq.flush('/download/ev-1/m-4.jpg');
+
+    const downloadReq = httpMock.expectOne('http://test/api/media/download/ev-1/m-4.jpg');
+    expect(downloadReq.request.responseType).toBe('blob');
+    downloadReq.flush(blob);
+  });
 });
+
