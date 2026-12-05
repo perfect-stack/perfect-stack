@@ -14,7 +14,7 @@
   <app-date-picker-control [mode]="'edit'" [attribute]="endDateAttribute" [formControlName]="'end_date'"></app-date-picker-control>
 </td>
 
-<td>
+<td class="text-nowrap">
   <button class="btn btn-sm btn-outline-primary me-2" (click)="onCancel()" id="cancelBtn" [attr.data-testid]="'btn-cancel'">Cancel</button>
   <button class="btn btn-sm btn-primary" type="submit" [disabled]="!formGroup.valid" (click)="onSave()" id="saveBtn" [attr.data-testid]="'btn-save'">Save</button>
 </td>

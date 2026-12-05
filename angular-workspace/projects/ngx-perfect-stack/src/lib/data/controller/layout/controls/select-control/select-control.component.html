@@ -11,13 +11,7 @@
         'ng-invalid': hasErrors(),
         'ng-touched': touched
       }">
-      <option [ngValue]="null">
-        @if (isLoading) {
-          Loading {{attribute?.name || 'options'}}...
-        } @else {
-          -- Select {{attribute?.label || attribute?.name || ''}} --
-        }
-      </option>
+      <option [ngValue]="null">@if (isLoading) {Loading {{attribute?.name || 'options'}}...}</option>
       @for (o of optionList; track (o.id || $index)) {
         <option [ngValue]="o">{{getDisplayText(o)}}</option>
       }

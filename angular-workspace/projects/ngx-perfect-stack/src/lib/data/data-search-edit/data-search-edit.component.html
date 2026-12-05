@@ -9,9 +9,9 @@
             <th>Description</th>
             <th>Start date</th>
             <th>End date</th>
-            <lib-permission-check [action]="ActionType.Edit" [subject]="metaEntity.name">
-              <th>Actions</th>
-            </lib-permission-check>
+            <th class="text-nowrap">
+              <lib-permission-check [action]="ActionType.Edit" [subject]="metaEntity.name">Actions</lib-permission-check>
+            </th>
           </tr>
         </thead>
         <tbody>
