@@ -45,7 +45,7 @@ describe('SelectControlComponent', () => {
     } as MetaAttribute;
   });
 
-  it('should render a blank null option without placeholder text when options have loaded', () => {
+  it('should render a blank null option at the top without placeholder text when options have loaded', () => {
     mockDataService.findAll.and.returnValue(
       of({
         totalCount: 2,
@@ -72,8 +72,9 @@ describe('SelectControlComponent', () => {
 
     fixture.detectChanges();
 
-    let firstOption = fixture.nativeElement.querySelector('select option') as HTMLOptionElement;
-    expect(firstOption.textContent?.trim()).toBe('Loading dataset...');
+    let options = Array.from(fixture.nativeElement.querySelectorAll('select option')) as HTMLOptionElement[];
+    expect(options.length).toBe(1);
+    expect(options[0].textContent?.trim()).toBe('Loading dataset...');
 
     response$.next({
       totalCount: 1,
@@ -82,8 +83,10 @@ describe('SelectControlComponent', () => {
     response$.complete();
     fixture.detectChanges();
 
-    firstOption = fixture.nativeElement.querySelector('select option') as HTMLOptionElement;
-    expect(firstOption.textContent?.trim()).toBe('');
+    options = Array.from(fixture.nativeElement.querySelectorAll('select option')) as HTMLOptionElement[];
+    expect(options.length).toBe(2);
+    expect(options[0].textContent?.trim()).toBe('');
+    expect(options[1].textContent?.trim()).toBe('CARMON Birds');
   });
 
   it('should resolve selected entity via writeValue and emit id on change', () => {

@@ -1,3 +1,4 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, FormsModule, NgControl } from '@angular/forms';
 import { of } from 'rxjs';
@@ -38,6 +39,7 @@ describe('EnumerationControlComponent', () => {
           useValue: mockDataService,
         },
       ],
+      schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
 
     fixture = TestBed.createComponent(EnumerationControlComponent);
@@ -198,5 +200,23 @@ describe('EnumerationControlComponent', () => {
 
     methodControl.setValue('method-2');
     expect(component.options).toEqual(['Option X', 'Option Y']);
+  });
+
+  it('should render the blank null option at the top of the select list and normalize empty string to null', () => {
+    component.attribute = {
+      name: 'status',
+      type: AttributeType.Enumeration,
+      enumeration: ['Draft', 'Active'],
+    } as MetaAttribute;
+    component.writeValue('');
+
+    fixture.detectChanges();
+
+    expect(component.selectedOption).toBeNull();
+    const options = Array.from(fixture.nativeElement.querySelectorAll('select option')) as HTMLOptionElement[];
+    expect(options.length).toBe(3);
+    expect(options[0].textContent?.trim()).toBe('');
+    expect(options[1].textContent?.trim()).toBe('Draft');
+    expect(options[2].textContent?.trim()).toBe('Active');
   });
 });

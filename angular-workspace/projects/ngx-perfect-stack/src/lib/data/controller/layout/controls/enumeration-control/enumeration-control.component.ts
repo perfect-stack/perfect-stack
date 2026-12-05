@@ -199,7 +199,7 @@ export class EnumerationControlComponent implements OnInit, OnChanges, OnDestroy
   }
 
   writeValue(obj: any): void {
-    this.selectedOption = obj ?? null;
+    this.selectedOption = obj === '' || obj === undefined || obj === null ? null : obj;
     this.cdr.markForCheck();
   }
 

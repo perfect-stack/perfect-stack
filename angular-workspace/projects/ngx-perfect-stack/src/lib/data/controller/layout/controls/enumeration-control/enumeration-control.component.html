@@ -7,10 +7,10 @@
         [attr.data-testid]="'select-' + (ngControl?.name || attribute?.name)"
         [disabled]="disabled || isReadOnly()"
         [ngModel]="selectedOption" (ngModelChange)="onSelectOption($event)" [ngModelOptions]="{standalone: true}">
+        <option [ngValue]="null"></option>
         @for (o of options; track o) {
           <option [ngValue]="o">{{o}}</option>
         }
-        <option [ngValue]="null"></option>
       </select>
       @if (hasErrors() && attribute) {
         <lib-validation-result-label [attribute]="attribute" [validationResult]="validationResult"></lib-validation-result-label>
