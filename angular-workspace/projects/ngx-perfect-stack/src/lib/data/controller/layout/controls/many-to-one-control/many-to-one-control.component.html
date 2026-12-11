@@ -43,7 +43,7 @@
 @if (mode === 'view' || cell?.displayOnly) {
   <div class="input-group" [attr.data-testid]="'field-' + attribute?.name">
     @if (selectedModelId && selectedModel) {
-      <a [routerLink]="['/data', attribute?.relationshipTarget, 'view', selectedModelId]" href="#" [id]="attribute?.name" [attr.data-testid]="'view-' + attribute?.name">{{selectedModel.displayText}}</a>
+      <a [routerLink]="['/data', attribute?.relationshipTarget, 'view', selectedModelId]" href="#" (click)="$event.stopPropagation()" [id]="attribute?.name" [attr.data-testid]="'view-' + attribute?.name">{{selectedModel.displayText}}</a>
     }
     @if (!selectedModelId || !selectedModel) {
       <input class="form-control" disabled [id]="attribute?.name" [attr.data-testid]="'view-' + attribute?.name" value="&mdash;">

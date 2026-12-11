@@ -98,9 +98,13 @@
 }
 
 .ps-tree-detail-header {
-  h4 {
+  h3 {
     font-weight: 600;
   }
+}
+
+.ps-tree-detail-title-group {
+  min-width: 0;
 }
 
 .fs-7 {

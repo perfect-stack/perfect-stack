@@ -1,7 +1,30 @@
 <div class="enumeration-options-control" [attr.data-testid]="'enum-options-' + name">
   @if (mode !== 'view') {
+    <!-- Add Option Input Group -->
+    @if (!disabled) {
+      <div class="input-group input-group-sm mb-2">
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Add option (or paste 'A | B | C')..."
+          [(ngModel)]="newOptionText"
+          (keydown.enter)="$event.preventDefault(); addOption()"
+          [attr.data-testid]="'input-add-option'"
+        />
+        <button
+          type="button"
+          class="btn btn-outline-primary d-inline-flex align-items-center gap-1"
+          [disabled]="!newOptionText || !newOptionText.trim()"
+          (click)="addOption()"
+          [attr.data-testid]="'btn-add-option'">
+          <span class="material-symbols-outlined fs-6">add</span>
+          <span>Add</span>
+        </button>
+      </div>
+    }
+
     <!-- Options List with Reorder and Delete -->
-    <div class="options-container d-flex flex-wrap align-items-center gap-1 mb-2">
+    <div class="options-container d-flex flex-wrap align-items-center gap-1">
       @for (opt of optionsList; track opt; let i = $index) {
         <span class="badge bg-primary text-white d-inline-flex align-items-center gap-1 py-1 px-2 option-badge" [attr.data-testid]="'option-item-' + i">
           @if (!disabled) {
@@ -44,29 +67,6 @@
         <span class="text-muted small fst-italic">No options defined</span>
       }
     </div>
-
-    <!-- Add Option Input Group -->
-    @if (!disabled) {
-      <div class="input-group input-group-sm">
-        <input
-          type="text"
-          class="form-control"
-          placeholder="Add option (or paste 'A | B | C')..."
-          [(ngModel)]="newOptionText"
-          (keydown.enter)="$event.preventDefault(); addOption()"
-          [attr.data-testid]="'input-add-option'"
-        />
-        <button
-          type="button"
-          class="btn btn-outline-primary d-inline-flex align-items-center gap-1"
-          [disabled]="!newOptionText || !newOptionText.trim()"
-          (click)="addOption()"
-          [attr.data-testid]="'btn-add-option'">
-          <span class="material-symbols-outlined fs-6">add</span>
-          <span>Add</span>
-        </button>
-      </div>
-    }
 
     @if (hasErrors() && cell?.attribute) {
       <lib-validation-result-label [attribute]="cell!.attribute" [validationResult]="validationResult"></lib-validation-result-label>
