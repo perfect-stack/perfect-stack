@@ -220,6 +220,40 @@ export class AssertionControlComponent implements OnInit, OnChanges {
            '';
   }
 
+  get protocolDescription(): string {
+    const type = this.resolvedAssertionType as any;
+    const raw =
+      type?.protocol_notes ||
+      type?.assertion_type_notes ||
+      type?.description ||
+      this.formGroup?.get('protocol')?.value?.protocol_notes ||
+      this.formGroup?.get('protocol')?.value?.description ||
+      this.formGroup?.get('assertion_type')?.value?.assertion_type_notes ||
+      '';
+    return this.stripHtmlToText(raw);
+  }
+
+  private stripHtmlToText(raw?: string | null): string {
+    if (!raw || typeof raw !== 'string') {
+      return '';
+    }
+    const withBlockSpacing = raw.replace(/<(\/?(?:p|div|li|br|tr|td|th|h[1-6])\b[^>]*)>/gi, ' <$1>');
+    if (typeof DOMParser !== 'undefined') {
+      try {
+        const doc = new DOMParser().parseFromString(withBlockSpacing, 'text/html');
+        const text = doc.body?.textContent || '';
+        return text.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      } catch {
+        // Fall back to regex stripping below
+      }
+    }
+    return withBlockSpacing
+      .replace(/<\/?[a-zA-Z!/][^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   formatDateTime(val?: string | null): string {
     if (!val) return '';
     try {
@@ -307,13 +341,6 @@ export class AssertionControlComponent implements OnInit, OnChanges {
         return '';
       }
     }
-  }
-
-  toSentenceCase(val?: string | null): string {
-    if (!val) return '';
-    const trimmed = val.trim();
-    if (!trimmed) return '';
-    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
   }
 
   parseTokens(raw?: string | null): Set<string> {
@@ -458,7 +485,7 @@ export class AssertionControlComponent implements OnInit, OnChanges {
     return {
       name,
       label: this.assertionTypeName,
-      description: '',
+      description: this.protocolDescription,
       type,
       visibility: VisibilityType.Visible,
       comparisonField: '',

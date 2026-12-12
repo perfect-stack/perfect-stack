@@ -19,6 +19,8 @@ export enum AssertionLayoutStyle {
 export interface AssertionType {
   id: string;
   protocol_name?: string;
+  protocol_notes?: string;
+  description?: string;
   assertion_type_name: string;
   assertion_unit?: string;
   assertion_value_class: AssertionValueClass | string;

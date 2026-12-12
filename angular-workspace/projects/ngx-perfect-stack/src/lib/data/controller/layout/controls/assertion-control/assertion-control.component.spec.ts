@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { NO_ERRORS_SCHEMA, SimpleChange } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { NgbTooltip, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { of } from 'rxjs';
 import { AssertionControlComponent } from './assertion-control.component';
 import { AssertionTypeService } from '../../../../data-service/assertion-type.service';
@@ -39,7 +41,7 @@ describe('AssertionControlComponent', () => {
         DecimalNumberDirective,
         ValidationResultLabelComponent,
       ],
-      imports: [FormsModule, ReactiveFormsModule],
+      imports: [FormsModule, ReactiveFormsModule, NgbTooltipModule],
       providers: [
         { provide: AssertionTypeService, useValue: mockAssertionTypeService },
       ],
@@ -232,7 +234,7 @@ describe('AssertionControlComponent', () => {
     const rootEl: HTMLElement = fixture.nativeElement;
     const labelEl = rootEl.querySelector('label');
     expect(labelEl).toBeTruthy();
-    expect(labelEl?.textContent?.trim()).toBe('Total weight');
+    expect(labelEl?.textContent?.trim()).toBe('Total Weight');
 
     const inputGroupEl = rootEl.querySelector('.input-group');
     expect(inputGroupEl).toBeFalsy();
@@ -256,7 +258,7 @@ describe('AssertionControlComponent', () => {
     const rootEl: HTMLElement = fixture.nativeElement;
     const labelEl = rootEl.querySelector('label');
     expect(labelEl).toBeTruthy();
-    expect(labelEl?.textContent?.trim()).toBe('Total weight');
+    expect(labelEl?.textContent?.trim()).toBe('Total Weight');
 
     const inputGroupEl = rootEl.querySelector('.input-group');
     expect(inputGroupEl).toBeTruthy();
@@ -266,6 +268,28 @@ describe('AssertionControlComponent', () => {
 
     const inputEl = inputGroupEl?.querySelector('input.form-control');
     expect(inputEl).toBeTruthy();
+  });
+
+  it('should preserve persisted Protocol name casing including proper nouns and acronyms in Field layout', () => {
+    const atkinsonType: AssertionType = {
+      id: 'type-veg',
+      protocol_name: 'Vegetation structural class (Atkinson)',
+      assertion_type_name: 'Vegetation structural class (Atkinson)',
+      assertion_value_class: AssertionValueClass.Text,
+    };
+    mockAssertionTypeService.getAssertionType.and.returnValue(atkinsonType);
+    component.assertionType = atkinsonType;
+    component.formGroup = new UntypedFormGroup({
+      protocol_id: new UntypedFormControl('type-veg'),
+      protocol_name: new UntypedFormControl('Vegetation structural class (Atkinson)'),
+      assertion_value_text: new UntypedFormControl(''),
+    });
+    component.layoutStyle = 'Field';
+    component.mode = 'edit';
+    fixture.detectChanges();
+
+    const labelEl = fixture.nativeElement.querySelector('label');
+    expect(labelEl?.textContent?.trim()).toBe('Vegetation structural class (Atkinson)');
   });
 
   describe('isDeletable and delete button rules', () => {
@@ -371,6 +395,109 @@ describe('AssertionControlComponent', () => {
 
       const options = Array.from(fixture.nativeElement.querySelectorAll('select option')) as HTMLOptionElement[];
       expect(options.map((o) => o.textContent?.trim())).toEqual(['', 'Female', 'Male']);
+    });
+  });
+
+  describe('Protocol description tooltip help text', () => {
+    it('should configure NgbTooltip with placement=right and protocol_notes in Field edit and view modes', () => {
+      const vegType: AssertionType = {
+        id: 'type-veg',
+        protocol_name: 'Vegetation structural class (Atkinson)',
+        assertion_type_name: 'Vegetation structural class (Atkinson)',
+        assertion_value_class: AssertionValueClass.Text,
+        protocol_notes: 'Structural vegetation classification following Atkinson (1985).',
+      };
+      mockAssertionTypeService.getAssertionType.and.returnValue(vegType);
+      component.assertionType = vegType;
+      component.formGroup = new UntypedFormGroup({
+        protocol_id: new UntypedFormControl('type-veg'),
+        protocol_name: new UntypedFormControl('Vegetation structural class (Atkinson)'),
+        assertion_value_text: new UntypedFormControl('Forest'),
+      });
+      component.layoutStyle = 'Field';
+      component.mode = 'edit';
+      fixture.detectChanges();
+
+      let tooltipDe = fixture.debugElement.query(By.directive(NgbTooltip));
+      expect(tooltipDe).toBeTruthy();
+      let tooltip = tooltipDe.injector.get(NgbTooltip);
+      expect(tooltip.placement).toBe('right');
+      expect(tooltip.ngbTooltip).toBe('Structural vegetation classification following Atkinson (1985).');
+
+      component.mode = 'view';
+      fixture.detectChanges();
+
+      tooltipDe = fixture.debugElement.query(By.directive(NgbTooltip));
+      expect(tooltipDe).toBeTruthy();
+      tooltip = tooltipDe.injector.get(NgbTooltip);
+      expect(tooltip.placement).toBe('right');
+      expect(tooltip.ngbTooltip).toBe('Structural vegetation classification following Atkinson (1985).');
+    });
+
+    it('should configure NgbTooltip with placement=right and protocol_notes in Card edit and view modes', () => {
+      const weightType: AssertionType = {
+        id: 'type-weight',
+        protocol_name: 'Total weight',
+        assertion_type_name: 'Total weight',
+        assertion_value_class: AssertionValueClass.Double,
+        protocol_notes: 'Total body mass measured in grams.',
+      };
+      mockAssertionTypeService.getAssertionType.and.returnValue(weightType);
+      component.assertionType = weightType;
+      component.layoutStyle = 'Card';
+      component.mode = 'edit';
+      fixture.detectChanges();
+
+      let tooltipDe = fixture.debugElement.query(By.directive(NgbTooltip));
+      expect(tooltipDe).toBeTruthy();
+      let tooltip = tooltipDe.injector.get(NgbTooltip);
+      expect(tooltip.placement).toBe('right');
+      expect(tooltip.ngbTooltip).toBe('Total body mass measured in grams.');
+
+      component.mode = 'view';
+      fixture.detectChanges();
+
+      tooltipDe = fixture.debugElement.query(By.directive(NgbTooltip));
+      expect(tooltipDe).toBeTruthy();
+      tooltip = tooltipDe.injector.get(NgbTooltip);
+      expect(tooltip.placement).toBe('right');
+      expect(tooltip.ngbTooltip).toBe('Total body mass measured in grams.');
+    });
+
+    it('should strip HTML tags from protocol_notes while preserving plain text and comparison symbols', () => {
+      const htmlType: AssertionType = {
+        id: 'type-humidity',
+        protocol_name: 'Relative humidity',
+        assertion_type_name: 'Relative humidity',
+        assertion_value_class: AssertionValueClass.Text,
+        protocol_notes: '<p>Ambient relative humidity (&gt;85% &amp; &lt;100%).</p><p>Measure at chest height.</p>',
+      };
+      component.assertionType = htmlType;
+      component.layoutStyle = 'Field';
+      component.mode = 'edit';
+      fixture.detectChanges();
+
+      expect(component.protocolDescription).toBe('Ambient relative humidity (>85% & <100%). Measure at chest height.');
+      const tooltip = fixture.debugElement.query(By.directive(NgbTooltip)).injector.get(NgbTooltip);
+      expect(tooltip.ngbTooltip).toBe('Ambient relative humidity (>85% & <100%). Measure at chest height.');
+    });
+
+    it('should return empty string when protocol_notes is blank HTML so no tooltip popup shows', () => {
+      const emptyType: AssertionType = {
+        id: 'type-empty',
+        protocol_name: 'Notes',
+        assertion_type_name: 'Notes',
+        assertion_value_class: AssertionValueClass.Text,
+        protocol_notes: '<p>&nbsp;</p>',
+      };
+      component.assertionType = emptyType;
+      component.layoutStyle = 'Field';
+      component.mode = 'edit';
+      fixture.detectChanges();
+
+      expect(component.protocolDescription).toBe('');
+      const tooltip = fixture.debugElement.query(By.directive(NgbTooltip)).injector.get(NgbTooltip);
+      expect(tooltip.ngbTooltip).toBe('');
     });
   });
 });

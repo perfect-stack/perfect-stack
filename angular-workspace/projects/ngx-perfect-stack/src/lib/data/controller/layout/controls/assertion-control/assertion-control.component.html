@@ -7,7 +7,7 @@
     @case ('Field') {
       <div class="assertion-field-wrapper mb-3" [formGroup]="formGroup">
         <label class="form-label mb-1" [for]="inputId" [id]="inputId + '-label'" [attr.data-testid]="'label-' + assertionTypeName">
-          {{ toSentenceCase(assertionTypeName) }}
+          <span placement="right" [ngbTooltip]="protocolDescription">{{ assertionTypeName }}</span>
         </label>
 
         @if (mode === 'view') {
@@ -328,7 +328,7 @@
           <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
             <!-- Fact / Assertion Name -->
             <div class="assertion-name-col">
-              <span class="fw-semibold text-dark">{{ assertionTypeName }}</span>
+              <span class="fw-semibold text-dark" placement="right" [ngbTooltip]="protocolDescription">{{ assertionTypeName }}</span>
               @if (isAttributeVisible('unit') && assertionUnit) {
                 <span class="badge bg-light text-secondary border ms-2">{{ assertionUnit }}</span>
               }

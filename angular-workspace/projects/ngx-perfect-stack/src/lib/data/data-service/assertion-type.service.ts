@@ -41,6 +41,8 @@ export class AssertionTypeService {
           ...item,
           assertion_type_name: item.protocol_name || item.assertion_type_name,
           protocol_name: item.protocol_name || item.assertion_type_name,
+          protocol_notes: item.protocol_notes || item.assertion_type_notes,
+          assertion_type_notes: item.protocol_notes || item.assertion_type_notes,
         })) as AssertionType[];
       }),
       tap(types => {
