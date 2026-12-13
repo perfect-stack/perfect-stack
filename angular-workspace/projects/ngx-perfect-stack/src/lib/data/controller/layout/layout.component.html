@@ -23,52 +23,70 @@
         </lib-header-layout>
       }
       @case ('form') {
-        <lib-form-layout
-          [ctx]="ctx"
-          [metaEntity]="metaEntity"
-          [template]="template"
-          [mode]="effectiveMode"
-          [formGroup]="effectiveFormGroup!"
-          [idSuffix]="idSuffix ?? undefined">
-        </lib-form-layout>
+        @if (effectiveFormGroup) {
+          <lib-form-layout
+            [ctx]="ctx"
+            [metaEntity]="metaEntity"
+            [template]="template"
+            [mode]="effectiveMode"
+            [formGroup]="effectiveFormGroup"
+            [idSuffix]="idSuffix ?? undefined">
+          </lib-form-layout>
+        } @else {
+          <lib-form-layout
+            [ctx]="ctx"
+            [metaEntity]="metaEntity"
+            [template]="template"
+            [mode]="effectiveMode"
+            [idSuffix]="idSuffix ?? undefined">
+          </lib-form-layout>
+        }
       }
       @case ('table') {
-        <lib-table-layout
-          [ctx]="ctx"
-          [template]="template"
-          [mode]="effectiveMode"
-          [formGroup]="effectiveFormGroup!"
-          [relationshipProperty]="relationshipProperty"
-          [idSuffix]="idSuffix ?? undefined">
-        </lib-table-layout>
+        @if (effectiveFormGroup) {
+          <lib-table-layout
+            [ctx]="ctx"
+            [template]="template"
+            [mode]="effectiveMode"
+            [formGroup]="effectiveFormGroup"
+            [relationshipProperty]="relationshipProperty"
+            [idSuffix]="idSuffix ?? undefined">
+          </lib-table-layout>
+        }
       }
       @case ('orderedTable') {
-        <lib-ordered-table-layout
-          [ctx]="ctx"
-          [template]="template"
-          [mode]="effectiveMode"
-          [formGroup]="effectiveFormGroup!"
-          [relationshipProperty]="relationshipProperty"
-          [idSuffix]="idSuffix ?? undefined">
-        </lib-ordered-table-layout>
+        @if (effectiveFormGroup) {
+          <lib-ordered-table-layout
+            [ctx]="ctx"
+            [template]="template"
+            [mode]="effectiveMode"
+            [formGroup]="effectiveFormGroup"
+            [relationshipProperty]="relationshipProperty"
+            [idSuffix]="idSuffix ?? undefined">
+          </lib-ordered-table-layout>
+        }
       }
       @case ('card') {
-        <lib-card-layout
-          [ctx]="ctx"
-          [mode]="effectiveMode"
-          [formGroup]="effectiveFormGroup!"
-          [relationshipProperty]="relationshipProperty">
-        </lib-card-layout>
+        @if (effectiveFormGroup) {
+          <lib-card-layout
+            [ctx]="ctx"
+            [mode]="effectiveMode"
+            [formGroup]="effectiveFormGroup"
+            [relationshipProperty]="relationshipProperty">
+          </lib-card-layout>
+        }
       }
       @case ('formList') {
-        <lib-form-list-layout
-          [ctx]="ctx"
-          [template]="template"
-          [mode]="effectiveMode"
-          [formGroup]="effectiveFormGroup!"
-          [relationshipProperty]="relationshipProperty"
-          [idSuffix]="idSuffix ?? undefined">
-        </lib-form-list-layout>
+        @if (effectiveFormGroup) {
+          <lib-form-list-layout
+            [ctx]="ctx"
+            [template]="template"
+            [mode]="effectiveMode"
+            [formGroup]="effectiveFormGroup"
+            [relationshipProperty]="relationshipProperty"
+            [idSuffix]="idSuffix ?? undefined">
+          </lib-form-list-layout>
+        }
       }
     }
     @if (hasBottomLocations) {

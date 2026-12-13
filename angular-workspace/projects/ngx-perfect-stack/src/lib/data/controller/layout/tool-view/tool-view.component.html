@@ -8,7 +8,11 @@
         <lib-button-group-tool [buttonGroupTool]="asButtonGroupTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-button-group-tool>
       }
       @case ('ButtonTabs') {
-        <lib-button-tabs-tool [buttonTabsTool]="asButtonTabsTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-button-tabs-tool>
+        @if (formGroup) {
+          <lib-button-tabs-tool [buttonTabsTool]="asButtonTabsTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-button-tabs-tool>
+        } @else {
+          <lib-button-tabs-tool [buttonTabsTool]="asButtonTabsTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-button-tabs-tool>
+        }
       }
       @case ('Duration') {
         <lib-duration-tool [durationTool]="asDurationTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-duration-tool>
@@ -23,7 +27,11 @@
         <lib-link-tool [linkTool]="asLinkTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-link-tool>
       }
       @case ('Map') {
-        <lib-map-tool [mapTool]="asMapTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-map-tool>
+        @if (formGroup) {
+          <lib-map-tool [mapTool]="asMapTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-map-tool>
+        } @else {
+          <lib-map-tool [mapTool]="asMapTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-map-tool>
+        }
       }
       @case ('PageTitle') {
         <lib-page-title-tool [pageTitleTool]="asPageTitleTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-page-title-tool>
@@ -32,13 +40,25 @@
         <lib-paginate-tool [paginateTool]="asPaginateTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-paginate-tool>
       }
       @case ('TabTool') {
-        <lib-tab-tool [tabTool]="asTabTool()" [editorMode]="editorMode" [ctx]="ctx" [mode]="mode" [formGroup]="formGroup"></lib-tab-tool>
+        @if (formGroup) {
+          <lib-tab-tool [tabTool]="asTabTool()" [editorMode]="editorMode" [ctx]="ctx" [mode]="mode" [formGroup]="formGroup"></lib-tab-tool>
+        } @else {
+          <lib-tab-tool [tabTool]="asTabTool()" [editorMode]="editorMode" [ctx]="ctx" [mode]="mode"></lib-tab-tool>
+        }
       }
       @case ('TextTool') {
-        <lib-text-tool [textTool]="asTextTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-text-tool>
+        @if (formGroup) {
+          <lib-text-tool [textTool]="asTextTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-text-tool>
+        } @else {
+          <lib-text-tool [textTool]="asTextTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-text-tool>
+        }
       }
       @case ('Icon') {
-        <lib-icon-tool [iconTool]="asIconTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-icon-tool>
+        @if (formGroup) {
+          <lib-icon-tool [iconTool]="asIconTool()" [editorMode]="editorMode" [ctx]="ctx" [formGroup]="formGroup"></lib-icon-tool>
+        } @else {
+          <lib-icon-tool [iconTool]="asIconTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-icon-tool>
+        }
       }
       @case ('Tree') {
         <lib-tree-tool [treeTool]="asTreeTool()" [editorMode]="editorMode" [ctx]="ctx"></lib-tree-tool>

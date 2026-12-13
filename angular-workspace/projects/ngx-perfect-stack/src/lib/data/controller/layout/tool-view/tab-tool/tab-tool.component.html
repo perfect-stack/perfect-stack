@@ -26,13 +26,22 @@
       @for (metaPage of tabContext.tabList; track metaPage.name; let i = $index) {
         @if (selectedTabIdx === i) {
           <div class="col-12">
-            <lib-layout-outlet
-              [ctx]="ctx"
-              [template]="tabContext.tabList[i].templates[0]"
-              [formGroup]="formGroup!"
-              [mode]="mode || (ctx?.mode === 'search' ? 'view' : ctx?.mode) || 'view'"
-              [relationshipProperty]="tabContext.tabList[i].templates[0]?.binding || 'results'">
-            </lib-layout-outlet>
+            @if (formGroup) {
+              <lib-layout-outlet
+                [ctx]="ctx"
+                [template]="tabContext.tabList[i].templates[0]"
+                [formGroup]="formGroup"
+                [mode]="mode || (ctx?.mode === 'search' ? 'view' : ctx?.mode) || 'view'"
+                [relationshipProperty]="tabContext.tabList[i].templates[0]?.binding || 'results'">
+              </lib-layout-outlet>
+            } @else {
+              <lib-layout-outlet
+                [ctx]="ctx"
+                [template]="tabContext.tabList[i].templates[0]"
+                [mode]="mode || (ctx?.mode === 'search' ? 'view' : ctx?.mode) || 'view'"
+                [relationshipProperty]="tabContext.tabList[i].templates[0]?.binding || 'results'">
+              </lib-layout-outlet>
+            }
           </div>
         }
       }
