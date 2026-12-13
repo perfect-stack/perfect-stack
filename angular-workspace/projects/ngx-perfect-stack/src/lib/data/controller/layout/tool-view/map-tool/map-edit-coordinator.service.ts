@@ -45,14 +45,29 @@ export function resolveTargetFromFormGroup(
     return null;
   }
 
+  const isFormArray = (ctrl: any): ctrl is UntypedFormArray =>
+    !!ctrl &&
+    (ctrl instanceof UntypedFormArray ||
+      (Array.isArray(ctrl.controls) && typeof ctrl.at === 'function'));
+
   const parent = formGroup.parent;
-  if (
-    parent &&
-    (parent instanceof UntypedFormArray ||
-      (Array.isArray((parent as any).controls) && typeof (parent as any).at === 'function'))
-  ) {
-    const controls = (parent as UntypedFormArray).controls;
-    const index = controls.indexOf(formGroup);
+  if (isFormArray(parent)) {
+    const index = parent.controls.indexOf(formGroup);
+    const resolvedIndex = index >= 0 ? index : 0;
+    return {
+      kind: 'occurrence',
+      index: resolvedIndex,
+      label: `Occurrence #${resolvedIndex + 1}`,
+      formGroup,
+      geometryAttr,
+      centerpointAttr,
+    };
+  }
+
+  // Support OneToOne child FormGroup (e.g. Occurrence.location) nested inside a FormArray row
+  const grandParent = parent?.parent;
+  if (parent && isFormArray(grandParent)) {
+    const index = grandParent.controls.indexOf(parent);
     const resolvedIndex = index >= 0 ? index : 0;
     return {
       kind: 'occurrence',

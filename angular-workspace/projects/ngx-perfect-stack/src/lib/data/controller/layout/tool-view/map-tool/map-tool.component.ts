@@ -544,7 +544,8 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     const nextIdx =
       curr >= 0 ? (curr + delta + count) % count : delta >= 0 ? 0 : count - 1;
     const occForm = occArray.at(nextIdx) as UntypedFormGroup;
-    const target = resolveTargetFromFormGroup(occForm, 'geometry', 'centerpoint');
+    const occLocForm = this.resolveOccurrenceLocationForm(occForm) ?? occForm;
+    const target = resolveTargetFromFormGroup(occLocForm, 'geometry', 'centerpoint');
     if (!target) {
       return;
     }
@@ -873,6 +874,19 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     return locationForm || null;
   }
 
+  private resolveOccurrenceLocationForm(
+    occForm: AbstractControl | null | undefined,
+  ): UntypedFormGroup | null {
+    if (!occForm) {
+      return null;
+    }
+    const nestedLoc = occForm.get('location');
+    if (nestedLoc instanceof UntypedFormGroup || (nestedLoc && (nestedLoc as any).controls)) {
+      return nestedLoc as UntypedFormGroup;
+    }
+    return occForm as UntypedFormGroup;
+  }
+
   resolveOccurrencesArray(): UntypedFormArray | null {
     const binding = this.mapTool?.occurrencesBinding?.trim();
     if (binding === 'none') {
@@ -1022,8 +1036,9 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     const occArray = this.resolveOccurrencesArray();
     if (occArray) {
       for (const ctrl of occArray.controls) {
-        const geo = ctrl.get('geometry')?.value;
-        const cp = ctrl.get('centerpoint')?.value;
+        const occLocForm = this.resolveOccurrenceLocationForm(ctrl);
+        const geo = occLocForm?.get('geometry')?.value;
+        const cp = occLocForm?.get('centerpoint')?.value;
         if ((geo && !this.isGeoWithinNztmBounds(geo)) || (cp && !this.isGeoWithinNztmBounds(cp))) {
           return true;
         }
@@ -2561,8 +2576,9 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     if (occArray && occArray.length > 0) {
       for (let i = 0; i < occArray.length; i++) {
         const occForm = occArray.at(i);
-        const occGeo = parseGeoJsonGeometry(occForm.get('geometry')?.value);
-        const occCp = parseGeoJsonGeometry(occForm.get('centerpoint')?.value);
+        const occLocForm = this.resolveOccurrenceLocationForm(occForm);
+        const occGeo = parseGeoJsonGeometry(occLocForm?.get('geometry')?.value);
+        const occCp = parseGeoJsonGeometry(occLocForm?.get('centerpoint')?.value);
 
         const isOccActive =
           isEditing && activeTarget?.kind === 'occurrence' && activeTarget.index === i;

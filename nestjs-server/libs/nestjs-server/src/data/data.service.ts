@@ -321,7 +321,12 @@ export class DataService {
   ): Promise<EntityResponse> {
     await this.validateTreeInvariants(entity, metaEntity, txn);
     this.syncManyToOneAttributes(entity, metaEntity);
-    await this.saveOneToOneChildren(metaEntity, entity, metaEntityMap);
+    const unlinkedOneToOneTargets = await this.saveOneToOneChildren(
+      metaEntity,
+      entity,
+      metaEntityMap,
+      txn,
+    );
 
     const model = this.ormService.sequelize.model(metaEntity.name);
 
@@ -350,6 +355,12 @@ export class DataService {
       await entityModel.save({transaction: txn});
     }
 
+    await this.cleanupCollectedOneToOneTargets(
+      unlinkedOneToOneTargets,
+      metaEntityMap,
+      txn,
+    );
+
     // recursively save all the children (excluding the Poly ones)
     await this.saveTheChildren(metaEntityMap, metaEntity, entity, entityModel, txn);
 
@@ -357,6 +368,20 @@ export class DataService {
     await this.saveAllPolys(metaEntityMap, metaEntity, entity);
 
     // Attach saved OneToOne child models to entityModel
+    this.attachOneToOneModels(metaEntity, entity, entityModel);
+
+    return {
+        action: action,
+        entity: entityModel,
+        validationResults: null  // Bit of a hack here
+    };
+  }
+
+  private attachOneToOneModels(
+    metaEntity: MetaEntity,
+    entity: any,
+    entityModel: any,
+  ): void {
     for (const attribute of metaEntity.attributes) {
       if (attribute.type === AttributeType.OneToOne && entity[attribute.name]) {
         if (!entityModel.dataValues) {
@@ -366,27 +391,99 @@ export class DataService {
         entityModel[attribute.name] = entity[attribute.name];
       }
     }
+  }
 
-    return {
-        action: action,
-        entity: entityModel,
-        validationResults: null  // Bit of a hack here
-    };
+  private hasMeaningfulOneToOneData(
+    childEntity: any,
+    childMetaEntity: MetaEntity,
+  ): boolean {
+    if (!childEntity || typeof childEntity !== 'object') {
+      return false;
+    }
+    for (const attr of childMetaEntity.attributes || []) {
+      if (attr.name === 'id') {
+        continue;
+      }
+      if (
+        attr.type === AttributeType.ManyToOne ||
+        attr.type === AttributeType.OneToOne
+      ) {
+        const fkVal = childEntity[attr.name + '_id'];
+        if (fkVal !== null && fkVal !== undefined && fkVal !== '') {
+          return true;
+        }
+        const relVal = childEntity[attr.name];
+        if (
+          relVal &&
+          typeof relVal === 'object' &&
+          (relVal.id ||
+            (attr.type === AttributeType.OneToOne && Object.keys(relVal).length > 0))
+        ) {
+          return true;
+        }
+        continue;
+      }
+      const val = childEntity[attr.name];
+      if (val === null || val === undefined || val === '') {
+        continue;
+      }
+      if (attr.type === AttributeType.Boolean) {
+        if (val === true) {
+          return true;
+        }
+        continue;
+      }
+      if (typeof val === 'object') {
+        if (Object.keys(val).length > 0) {
+          return true;
+        }
+        continue;
+      }
+      return true;
+    }
+    return false;
   }
 
   private async saveOneToOneChildren(
     metaEntity: MetaEntity,
     entity: Entity,
     metaEntityMap: Map<string, MetaEntity>,
-  ) {
-    // For OneToOne relationships, we assume the FK is on the parent, so we need to save the child first to get its ID.
+    txn?: Transaction,
+  ): Promise<Map<string, Set<string>>> {
+    // For OneToOne relationships, the FK is on the parent, so we save non-empty children first to obtain their IDs.
+    const unlinkedTargets = new Map<string, Set<string>>();
+
     for (const attribute of metaEntity.attributes) {
       if (attribute.type === AttributeType.OneToOne) {
+        const fkName = attribute.name + '_id';
         const childEntity = entity[attribute.name] as Entity;
+        const childMetaEntity = metaEntityMap.get(attribute.relationshipTarget);
+        if (!childMetaEntity) {
+          throw new Error(`Unable to find MetaEntity ${attribute.relationshipTarget}`);
+        }
+
         if (childEntity) {
-          const childMetaEntity = metaEntityMap.get(attribute.relationshipTarget);
-          if (!childMetaEntity) {
-            throw new Error(`Unable to find MetaEntity ${attribute.relationshipTarget}`);
+          const existingChildId =
+            childEntity.id ||
+            (entity[fkName] && entity[fkName] !== '' ? entity[fkName] : null);
+          const hasData = this.hasMeaningfulOneToOneData(childEntity, childMetaEntity);
+
+          if (!hasData) {
+            entity[fkName] = null;
+            entity[attribute.name] = null;
+            if (existingChildId) {
+              let set = unlinkedTargets.get(attribute.relationshipTarget);
+              if (!set) {
+                set = new Set<string>();
+                unlinkedTargets.set(attribute.relationshipTarget, set);
+              }
+              set.add(existingChildId);
+            }
+            continue;
+          }
+
+          if (!childEntity.id && existingChildId) {
+            childEntity.id = existingChildId;
           }
 
           // This is a recursive call to save the child entity.
@@ -394,17 +491,20 @@ export class DataService {
             childEntity,
             childMetaEntity,
             metaEntityMap,
+            txn,
           );
 
           // Now that the child is saved, we have its ID. Update the parent's FK field.
-          entity[attribute.name + '_id'] = savedChildEntityModel.id;
+          entity[fkName] = savedChildEntityModel.id;
           entity[attribute.name] = savedChildEntityModel;
-        } else if (entity[attribute.name + '_id'] === '') {
+        } else if (entity[fkName] === '') {
           // If there is no child entity, make sure the foreign key is set to null if it's an empty string.
-          entity[attribute.name + '_id'] = null;
+          entity[fkName] = null;
         }
       }
     }
+
+    return unlinkedTargets;
   }
 
   private async saveTheChildren(
@@ -604,6 +704,20 @@ export class DataService {
         if (childEntityData !== childEntity) {
           this.syncManyToOneAttributes(childEntityData, metaEntity);
         }
+        const unlinkedOneToOneTargets = await this.saveOneToOneChildren(
+          metaEntity,
+          childEntityData,
+          metaEntityMap,
+          txn,
+        );
+        if (childEntityData !== childEntity) {
+          for (const attr of metaEntity.attributes || []) {
+            if (attr.type === AttributeType.OneToOne) {
+              childEntity[attr.name + '_id'] = childEntityData[attr.name + '_id'];
+              childEntity[attr.name] = childEntityData[attr.name];
+            }
+          }
+        }
         this.normalizeDateTimeAttributes(childEntityData, metaEntity);
 
         if (parentEntity.id && parentFkName) {
@@ -643,6 +757,12 @@ export class DataService {
         childEntityModel.set(childEntityData);
         await childEntityModel.save({ transaction: txn });
 
+        await this.cleanupCollectedOneToOneTargets(
+          unlinkedOneToOneTargets,
+          metaEntityMap,
+          txn,
+        );
+
         await this.saveTheChildren(
           metaEntityMap,
           metaEntity,
@@ -656,6 +776,8 @@ export class DataService {
           childEntityModel,
           relationshipAttribute,
         );
+
+        this.attachOneToOneModels(metaEntity, childEntityData, childEntityModel);
 
         savedChildList.push(childEntityModel);
       }
@@ -1109,6 +1231,166 @@ export class DataService {
     return resultMap;
   }
 
+  private async collectOneToOneTargetIdsForDestroy(
+    entityName: string,
+    ids: string[],
+    metaEntityMap: Map<string, MetaEntity>,
+    resultMap: Map<string, Set<string>> = new Map(),
+    visited: Set<string> = new Set(),
+  ): Promise<Map<string, Set<string>>> {
+    if (!ids || ids.length === 0) {
+      return resultMap;
+    }
+    const metaEntity = metaEntityMap.get(entityName);
+    if (!metaEntity?.attributes || !this.ormService.sequelize.isDefined(entityName)) {
+      return resultMap;
+    }
+
+    const parentModel = this.ormService.sequelize.model(entityName);
+    const oneToOneAttrs = metaEntity.attributes.filter(
+      (a) => a.type === AttributeType.OneToOne && a.relationshipTarget,
+    );
+
+    if (oneToOneAttrs.length > 0) {
+      const fkNames = oneToOneAttrs.map((a) => `${a.name}_id`);
+      const rows = await parentModel.findAll({
+        attributes: fkNames,
+        where: { id: ids },
+      });
+      for (const row of rows) {
+        for (const attr of oneToOneAttrs) {
+          const targetId = row.get(`${attr.name}_id`) as string;
+          if (targetId) {
+            let targetSet = resultMap.get(attr.relationshipTarget);
+            if (!targetSet) {
+              targetSet = new Set<string>();
+              resultMap.set(attr.relationshipTarget, targetSet);
+            }
+            targetSet.add(targetId);
+          }
+        }
+      }
+    }
+
+    for (const attr of metaEntity.attributes) {
+      if (attr.type === AttributeType.OneToMany && attr.relationshipTarget) {
+        const edgeKey = `${entityName}.${attr.name}->${attr.relationshipTarget}`;
+        if (visited.has(edgeKey)) {
+          continue;
+        }
+        visited.add(edgeKey);
+
+        if (!this.ormService.sequelize.isDefined(attr.relationshipTarget)) {
+          continue;
+        }
+        const childModel = this.ormService.sequelize.model(attr.relationshipTarget);
+        const association = parentModel?.associations?.[attr.name];
+        const childFk =
+          association?.foreignKey ||
+          (association as any)?.foreignKeyField ||
+          Utils.underscoredIf(entityName, true) + '_id';
+
+        const childRows = await childModel.findAll({
+          attributes: ['id'],
+          where: { [childFk]: ids },
+        });
+        const childIds = childRows
+          .map((r: any) => r.get('id') as string)
+          .filter(Boolean);
+        if (childIds.length > 0) {
+          await this.collectOneToOneTargetIdsForDestroy(
+            attr.relationshipTarget,
+            childIds,
+            metaEntityMap,
+            resultMap,
+            visited,
+          );
+        }
+      }
+    }
+
+    return resultMap;
+  }
+
+  private async cleanupCollectedOneToOneTargets(
+    targetMap: Map<string, Set<string>>,
+    metaEntityMap: Map<string, MetaEntity>,
+    txn?: Transaction,
+  ): Promise<void> {
+    if (!targetMap || targetMap.size === 0) {
+      return;
+    }
+    for (const [targetEntityName, targetIds] of targetMap.entries()) {
+      await this.cleanupUnreferencedOneToOneTargets(
+        targetEntityName,
+        Array.from(targetIds),
+        metaEntityMap,
+        txn,
+      );
+    }
+  }
+
+  private async cleanupUnreferencedOneToOneTargets(
+    targetEntityName: string,
+    candidateIds: string[],
+    metaEntityMap: Map<string, MetaEntity>,
+    txn?: Transaction,
+  ): Promise<void> {
+    if (!candidateIds || candidateIds.length === 0) {
+      return;
+    }
+    if (!this.ormService.sequelize.isDefined(targetEntityName)) {
+      return;
+    }
+
+    const targetModel = this.ormService.sequelize.model(targetEntityName);
+    const uniqueIds = Array.from(new Set(candidateIds.filter(Boolean)));
+    const referencingSources: { entityName: string; fkName: string }[] = [];
+
+    for (const me of metaEntityMap.values()) {
+      if (me.type !== EntityType.Database || !me.attributes) {
+        continue;
+      }
+      for (const attr of me.attributes) {
+        if (
+          (attr.type === AttributeType.ManyToOne ||
+            attr.type === AttributeType.OneToOne) &&
+          attr.relationshipTarget === targetEntityName
+        ) {
+          referencingSources.push({
+            entityName: me.name,
+            fkName: `${attr.name}_id`,
+          });
+        }
+      }
+    }
+
+    for (const targetId of uniqueIds) {
+      let hasRemainingReference = false;
+      for (const source of referencingSources) {
+        if (!this.ormService.sequelize.isDefined(source.entityName)) {
+          continue;
+        }
+        const refModel = this.ormService.sequelize.model(source.entityName);
+        const count = await refModel.count({
+          where: { [source.fkName]: targetId },
+          transaction: txn,
+        });
+        if (count > 0) {
+          hasRemainingReference = true;
+          break;
+        }
+      }
+
+      if (!hasRemainingReference) {
+        await targetModel.destroy({
+          where: { id: targetId },
+          transaction: txn,
+        });
+      }
+    }
+  }
+
   private capitalizeFirstLetter(relationshipName: string): string {
     return relationshipName.charAt(0).toUpperCase() + relationshipName.slice(1);
   }
@@ -1208,6 +1490,11 @@ export class DataService {
           [existingChild.id],
           resolvedMetaMap,
         );
+        const candidateOneToOneTargets = await this.collectOneToOneTargetIdsForDestroy(
+          relationshipAttribute.relationshipTarget,
+          [existingChild.id],
+          resolvedMetaMap,
+        );
 
         await existingChild.destroy({ transaction: txn });
 
@@ -1219,6 +1506,11 @@ export class DataService {
             txn,
           );
         }
+        await this.cleanupCollectedOneToOneTargets(
+          candidateOneToOneTargets,
+          resolvedMetaMap,
+          txn,
+        );
 
         if(isChildMediaFile) {
           this.logger.warn(`Delete media file: ${existingChild['path']}`);
@@ -1422,6 +1714,11 @@ export class DataService {
         [id],
         metaEntityMap,
       );
+      const candidateOneToOneTargets = await this.collectOneToOneTargetIdsForDestroy(
+        entityName,
+        [id],
+        metaEntityMap,
+      );
 
       const model = this.ormService.sequelize.model(entityName);
       const result = await model.destroy({
@@ -1437,6 +1734,10 @@ export class DataService {
           metaEntityMap,
         );
       }
+      await this.cleanupCollectedOneToOneTargets(
+        candidateOneToOneTargets,
+        metaEntityMap,
+      );
 
       return result;
     } else {

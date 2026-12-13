@@ -25,6 +25,9 @@ export class OneToOneControlComponent implements OnInit, OnChanges {
   @Input()
   formGroup: UntypedFormGroup;
 
+  @Input()
+  idSuffix?: string | null;
+
   childCells: CellAttribute[][];
   childFormGroup: UntypedFormGroup;
 

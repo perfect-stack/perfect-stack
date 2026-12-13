@@ -395,7 +395,24 @@ export class DataImportJobController {
                             raw: true,
                             transaction,
                         });
-                        locationIdsToDelete = events.map((e: any) => e.location_id).filter(Boolean);
+                        const collectedLocationIds = new Set<string>(
+                            events.map((e: any) => e.location_id).filter(Boolean),
+                        );
+                        const occurrenceModel = this.ormService.sequelize.model('Occurrence');
+                        if (occurrenceModel) {
+                            const occurrences = await occurrenceModel.findAll({
+                                where: { capture_event_id: { [Op.in]: chunkIds } },
+                                attributes: ['location_id'],
+                                raw: true,
+                                transaction,
+                            });
+                            for (const occ of occurrences) {
+                                if ((occ as any).location_id) {
+                                    collectedLocationIds.add((occ as any).location_id);
+                                }
+                            }
+                        }
+                        locationIdsToDelete = Array.from(collectedLocationIds);
                     } catch (e: any) {
                         this.logger.warn(`Could not read location_ids for chunk: ${e.message}`);
                     }
