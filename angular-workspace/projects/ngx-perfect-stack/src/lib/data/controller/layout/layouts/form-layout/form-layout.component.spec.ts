@@ -13,7 +13,7 @@ import { MetaPageService } from '../../../../../meta/page/meta-page-service/meta
 import { CellAttribute } from '../../../../../meta/page/meta-page-service/meta-page.service';
 import { FormContext, FormService } from '../../../../data-edit/form-service/form.service';
 import { FormGroupService } from '../../../../data-edit/form-service/form-group.service';
-import { ComponentType, Template, TemplateType } from '../../../../../domain/meta.page';
+import { ComponentType, Template, TemplateType, ToolType } from '../../../../../domain/meta.page';
 import { AttributeType, MetaEntity } from '../../../../../domain/meta.entity';
 import { CellComponent } from '../../cell/cell.component';
 import { OneToManyControlComponent } from '../../controls/one-to-many-control/one-to-many-control.component';
@@ -452,5 +452,46 @@ describe('FormLayoutComponent', () => {
     } finally {
       hostEl.remove();
     }
+  });
+
+  it('should render tool-only form templates without a FormGroup and without NG01052 errors', () => {
+    mockCells = [[
+      {
+        width: '12',
+        height: '1',
+        tool: {
+          type: ToolType.Tree,
+          metaEntityName: 'Occurrence',
+          containerStyles: '',
+          styles: '',
+          label: '',
+          modes: '',
+        } as any,
+      },
+    ]];
+
+    const layoutFixture = TestBed.createComponent(LayoutComponent);
+    const consoleErrorSpy = spyOn(console, 'error').and.callThrough();
+
+    layoutFixture.componentRef.setInput('ctx', {
+      mode: 'view',
+      metaEntityMap: new Map<string, MetaEntity>([['Occurrence', occurrenceEntity]]),
+      metaPageMap: new Map(),
+      formMap: new Map(),
+    } as unknown as FormContext);
+    layoutFixture.componentRef.setInput('template', {
+      metaEntityName: 'Occurrence',
+      binding: '',
+      type: TemplateType.form,
+      cells: [],
+    } as unknown as Template);
+
+    expect(() => layoutFixture.detectChanges()).not.toThrow();
+    const ng01052Calls = consoleErrorSpy.calls
+      .allArgs()
+      .flat()
+      .filter((arg) => String(arg).includes('NG01052'));
+    expect(ng01052Calls.length).toBe(0);
+    expect(layoutFixture.nativeElement.querySelector('lib-tool-view')).not.toBeNull();
   });
 });

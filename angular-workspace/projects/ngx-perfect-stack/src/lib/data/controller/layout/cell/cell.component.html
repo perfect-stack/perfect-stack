@@ -1,13 +1,25 @@
 @if (cell && cell.tool) {
-  <lib-tool-view [tool]="cell.tool" [ctx]="ctx" [formGroup]="formGroup" [mode]="mode"></lib-tool-view>
+  @if (formGroup) {
+    <lib-tool-view [tool]="cell.tool" [ctx]="ctx" [formGroup]="formGroup" [mode]="mode"></lib-tool-view>
+  } @else {
+    <lib-tool-view [tool]="cell.tool" [ctx]="ctx" [mode]="mode"></lib-tool-view>
+  }
 }
 @else if (cell && (cell.component === 'MediaGallery' || cell.component === 'Media')) {
   @switch (cell.component) {
     @case ('MediaGallery') {
-      <lib-media-gallery-control [mode]="mode" [cell]="cell" [formGroup]="formGroup" [ctx]="ctx"></lib-media-gallery-control>
+      @if (formGroup) {
+        <lib-media-gallery-control [mode]="mode" [cell]="cell" [formGroup]="formGroup" [ctx]="ctx"></lib-media-gallery-control>
+      } @else {
+        <lib-media-gallery-control [mode]="mode" [cell]="cell" [ctx]="ctx"></lib-media-gallery-control>
+      }
     }
     @case ('Media') {
-      <lib-media-control [mode]="mode" [cell]="cell" [formGroup]="formGroup" [ctx]="ctx"></lib-media-control>
+      @if (formGroup) {
+        <lib-media-control [mode]="mode" [cell]="cell" [formGroup]="formGroup" [ctx]="ctx"></lib-media-control>
+      } @else {
+        <lib-media-control [mode]="mode" [cell]="cell" [ctx]="ctx"></lib-media-control>
+      }
     }
   }
 }

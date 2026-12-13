@@ -90,7 +90,7 @@ Then('I should see the tree badge {string} on node {string} with color class {st
 
 Then('I should see the detail panel header {string}', async function (this: UIWorld, expectedHeader: string) {
   if (!this.page) throw new Error('Playwright page is not initialized');
-  const header = this.page.locator('.ps-tree-detail-header h4').filter({ hasText: expectedHeader }).first();
+  const header = this.page.locator('.ps-tree-detail-header h3').filter({ hasText: expectedHeader }).first();
   await header.waitFor({ state: 'visible', timeout: 30000 });
   expect(await header.isVisible()).to.be.true;
 });
