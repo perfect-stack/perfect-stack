@@ -68,4 +68,19 @@ describe('EnumerationOptionsControlComponent', () => {
     expect(component.optionsList).toEqual(['A', 'B', 'C']);
     expect(emitted).toBe('A | B | C');
   });
+
+  it('should render the add option input group above the options list in edit mode', () => {
+    component.mode = 'edit';
+    component.optionsList = ['Option A', 'Option B'];
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    const container = root.querySelector('.enumeration-options-control');
+    const children = Array.from(container?.children ?? []);
+    const inputGroupIndex = children.findIndex((el) => el.classList.contains('input-group'));
+    const optionsIndex = children.findIndex((el) => el.classList.contains('options-container'));
+
+    expect(inputGroupIndex).toBeGreaterThanOrEqual(0);
+    expect(optionsIndex).toBeGreaterThan(inputGroupIndex);
+  });
 });

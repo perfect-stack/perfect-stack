@@ -1,10 +1,10 @@
 @if (childCells && childFormGroup) {
   <!-- CSS: gives the relationships a border along the top of how it defines the relationship -->
-  <div class="border-top">
+  <div [class.border-top]="!cell?.hideLabel">
     <!--<app-form-layout [mode]="mode" [cells]="childCells" [formGroup]="childFormGroup"></app-form-layout>-->
     <!--<lib-child-form-layout [mode]="mode" [cells]="childCells" [formGroup]="childFormGroup"></lib-child-form-layout>-->
     @if (cell && cell.template) {
-      <lib-layout-outlet [mode]="mode" [ctx]="ctx" [template]="cell.template" [formGroup]="childFormGroup"></lib-layout-outlet>
+      <lib-layout-outlet [mode]="mode" [ctx]="ctx" [template]="cell.template" [formGroup]="childFormGroup" [idSuffix]="idSuffix"></lib-layout-outlet>
     }
   </div>
 }

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
@@ -13,6 +14,7 @@ import { FormContext, FormService } from '../../../../data-edit/form-service/for
 import { ToastService } from '../../../../../utils/toasts/toast.service';
 import { AttributeType, MetaEntity, VisibilityType } from '../../../../../domain/meta.entity';
 import { ToolType, TreeTool } from '../../../../../domain/meta.page';
+import { ExpressionControlComponent } from '../../controls/expression-control/expression-control.component';
 
 describe('TreeToolComponent', () => {
   let component: TreeToolComponent;
@@ -164,7 +166,7 @@ describe('TreeToolComponent', () => {
     const mockRouter = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
     await TestBed.configureTestingModule({
-      declarations: [TreeToolComponent],
+      declarations: [TreeToolComponent, ExpressionControlComponent],
       imports: [FormsModule, Tree, TreeItem, TreeItemGroup],
       providers: [
         { provide: DataService, useValue: mockDataService },
@@ -307,5 +309,73 @@ describe('TreeToolComponent', () => {
     expect(component.selectedFilterValue).toBeNull();
     expect(component.rootNodes.length).toBe(4);
     expect(component.selectedNode?.id).toBe('m1');
+  });
+
+  it('shows section headings once via expression control for multi-section detail pages and passes showTemplateHeadings=false', () => {
+    const multiSectionCtx = createDetailContext('m1', 'Bird Capture');
+    multiSectionCtx.metaPage = {
+      templates: [
+        { type: 'header', templateHeading: 'Method Header' },
+        { type: 'form', templateHeading: 'Method Details' },
+        { type: 'form', templateHeading: 'Activity Templates' },
+      ],
+    } as any;
+    mockFormService.loadFormContext.and.returnValue(of(multiSectionCtx));
+
+    component.treeTool = createTreeTool();
+    fixture.detectChanges();
+
+    const headings = Array.from(
+      fixture.nativeElement.querySelectorAll('.ps-tree-detail-body h5') as NodeListOf<HTMLElement>
+    ).map((el) => el.textContent?.trim());
+    expect(headings).toEqual(['Method Details', 'Activity Templates']);
+
+    const outlets = fixture.debugElement.queryAll(By.css('lib-layout-outlet'));
+    expect(outlets.length).toBe(2);
+    for (const outlet of outlets) {
+      expect(outlet.properties['showTemplateHeadings']).toBe(false);
+    }
+  });
+
+  it('hides redundant section heading on single-section detail pages', () => {
+    const singleSectionCtx = createDetailContext('m1', 'Bird Capture');
+    singleSectionCtx.metaPage = {
+      templates: [
+        { type: 'header', templateHeading: 'Header' },
+        { type: 'form', templateHeading: 'Activity Template Protocol Details' },
+      ],
+    } as any;
+    mockFormService.loadFormContext.and.returnValue(of(singleSectionCtx));
+
+    component.treeTool = createTreeTool();
+    fixture.detectChanges();
+
+    const headings = fixture.nativeElement.querySelectorAll('.ps-tree-detail-body h5');
+    expect(headings.length).toBe(0);
+
+    const outlets = fixture.debugElement.queryAll(By.css('lib-layout-outlet'));
+    expect(outlets.length).toBe(1);
+    expect(outlets[0].properties['showTemplateHeadings']).toBe(false);
+  });
+
+  it('renders detail header icon, h3 title, and badge in a single-row wrapping flex container', () => {
+    component.treeTool = createTreeTool();
+    fixture.detectChanges();
+
+    const headerEl: HTMLElement | null = fixture.nativeElement.querySelector('.ps-tree-detail-header');
+    expect(headerEl).toBeTruthy();
+
+    const titleEl: HTMLElement | null = headerEl?.querySelector('h3') ?? null;
+    expect(titleEl?.textContent?.trim()).toBe('Bird Capture');
+    expect(headerEl?.querySelector('h4')).toBeNull();
+
+    const titleRowEl: HTMLElement | null = headerEl?.querySelector('.ps-tree-detail-title-group .ps-tree-detail-title-group') ?? null;
+    expect(titleRowEl?.classList).toContain('d-flex');
+    expect(titleRowEl?.classList).toContain('align-items-center');
+    expect(titleRowEl?.classList).toContain('flex-wrap');
+
+    const badgeEl: HTMLElement | null = titleRowEl?.querySelector('.badge.ps-tree-badge') ?? null;
+    expect(badgeEl?.textContent?.trim()).toBe('Method');
+    expect(badgeEl?.classList).not.toContain('rounded-pill');
   });
 });

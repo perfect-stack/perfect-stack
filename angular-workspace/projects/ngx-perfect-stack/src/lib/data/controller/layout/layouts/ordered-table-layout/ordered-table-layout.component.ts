@@ -209,15 +209,22 @@ export class OrderedTableLayoutComponent implements OnInit, OnChanges, OnDestroy
   }
 
   onRowClicked(rowIdx: number): void {
-    if (this.template.navigation === 'Enabled') {
+    if (this.mode !== 'edit' && this.template.navigation === 'Enabled') {
       const route = this.template.route;
       if (route) {
         const rowData = this.getFormGroupForRow(rowIdx);
         if (rowData) {
-          const id = rowData.controls['id']?.value;
-          if (id) {
-            let url = route.replace('${id}', id);
-            if (url.includes('?')) {
+          let missingToken = false;
+          let url = route.replace(/\$\{([a-zA-Z0-9_]+)\}/g, (_, key: string) => {
+            const val = rowData.controls[key]?.value;
+            if (val == null || val === '') {
+              missingToken = true;
+              return '';
+            }
+            return String(val);
+          });
+          if (!missingToken) {
+            if (url.includes('?') && this.ctx?.id) {
               url += `&fromId=${this.ctx.id}`;
             }
             this.router.navigateByUrl(url);
@@ -258,7 +265,7 @@ export class OrderedTableLayoutComponent implements OnInit, OnChanges, OnDestroy
 
   getStyleClasses(): string {
     let styleClasses = '';
-    if (this.template.navigation === 'Enabled') {
+    if (this.mode !== 'edit' && this.template.navigation === 'Enabled') {
       styleClasses += ' table-hover row-navigation';
     }
     return styleClasses;

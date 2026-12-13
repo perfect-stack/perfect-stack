@@ -105,22 +105,22 @@
               }
 
               @if (!loadingDetail && !errorDetail && selectedNode && detailCtx) {
-                <div class="ps-tree-detail-header d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
-                  <div class="d-flex align-items-center">
-                    <span class="material-symbols-outlined fs-3 me-2 text-primary">
+                <div class="ps-tree-detail-header d-flex justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+                  <div class="ps-tree-detail-title-group d-flex align-items-center gap-2">
+                    <span class="material-symbols-outlined fs-3 text-primary flex-shrink-0">
                       {{ getNodeIcon(selectedNode) }}
                     </span>
-                    <div>
-                      <h4 class="mb-0 text-dark">{{ getNodeLabel(selectedNode) }}</h4>
+                    <div class="ps-tree-detail-title-group d-flex align-items-center flex-wrap gap-2">
+                      <h3 class="mb-0 text-dark">{{ getNodeLabel(selectedNode) }}</h3>
                       @if (getSecondaryLabel(selectedNode); as sec) {
-                        <small class="text-muted fst-italic me-2">({{ sec }})</small>
+                        <small class="text-muted fst-italic">({{ sec }})</small>
                       }
                       @if (getBadgeValue(selectedNode); as badge) {
                         <span class="badge ps-tree-badge" [ngClass]="getBadgeClass(selectedNode)" [ngStyle]="getBadgeStyle(selectedNode)">{{ badge }}</span>
                       }
                     </div>
                   </div>
-                  <div>
+                  <div class="flex-shrink-0">
                     @if (detailMode === 'view') {
                       <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center" id="editNodeBtn" (click)="onEdit()">
                         <span class="material-symbols-outlined fs-6 me-1">edit</span>
@@ -146,12 +146,15 @@
                 </div>
 
                 <div class="ps-tree-detail-body">
-                  @for (template of getDetailContentTemplates(); track template) {
+                  @let contentTemplates = getDetailContentTemplates();
+                  @for (template of contentTemplates; track template) {
                     <div class="mb-4">
-                      @if (template.templateHeading && template.showSideHeadings !== 'Disabled') {
-                        <h5 class="text-secondary border-bottom pb-1 mb-3">{{ template.templateHeading }}</h5>
+                      @if (contentTemplates.length > 1 && template.templateHeading && template.showSideHeadings !== 'Disabled') {
+                        <h5 class="text-secondary border-bottom pb-1 mb-3">
+                          <lib-expression-control [mode]="detailMode" [formMap]="detailCtx.formMap" [expression]="template.templateHeading"></lib-expression-control>
+                        </h5>
                       }
-                      <lib-layout-outlet [ctx]="detailCtx" [template]="template" [mode]="detailMode"></lib-layout-outlet>
+                      <lib-layout-outlet [ctx]="detailCtx" [template]="template" [mode]="detailMode" [showTemplateHeadings]="false"></lib-layout-outlet>
                     </div>
                   }
 

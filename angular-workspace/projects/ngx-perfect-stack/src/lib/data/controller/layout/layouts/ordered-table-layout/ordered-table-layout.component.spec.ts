@@ -9,12 +9,13 @@ import { FormService } from '../../../../data-edit/form-service/form.service';
 import { FormGroupService } from '../../../../data-edit/form-service/form-group.service';
 import { DebugService } from '../../../../../utils/debug/debug.service';
 import { DataService } from '../../../../data-service/data.service';
-import { Template, TemplateType } from '../../../../../domain/meta.page';
+import { Template, TemplateNavigationType, TemplateType } from '../../../../../domain/meta.page';
 
 describe('OrderedTableLayoutComponent', () => {
   let component: OrderedTableLayoutComponent;
   let fixture: ComponentFixture<OrderedTableLayoutComponent>;
   let mockDataService: jasmine.SpyObj<DataService>;
+  let mockRouter: jasmine.SpyObj<Router>;
 
   beforeEach(async () => {
     const mockMetaEntityService = jasmine.createSpyObj<MetaEntityService>('MetaEntityService', [], {
@@ -22,7 +23,7 @@ describe('OrderedTableLayoutComponent', () => {
     });
     mockDataService = jasmine.createSpyObj<DataService>('DataService', ['reorder']);
     mockDataService.reorder.and.returnValue(of(undefined as any));
-    const mockRouter = jasmine.createSpyObj<Router>('Router', ['navigateByUrl']);
+    mockRouter = jasmine.createSpyObj<Router>('Router', ['navigateByUrl']);
     const mockFormService = jasmine.createSpyObj<FormService>('FormService', ['toCellAttributeArray']);
     const mockFormGroupService = jasmine.createSpyObj<FormGroupService>('FormGroupService', ['createFormGroup']);
 
@@ -101,5 +102,69 @@ describe('OrderedTableLayoutComponent', () => {
     expect(formArray.at(2).get('sort_index')?.value).toBe(2);
 
     expect(mockDataService.reorder).toHaveBeenCalledWith('Item', ['id-1', 'id-2', 'id-0']);
+  });
+
+  it('should navigate using route field placeholders such as ${protocol_id} in view mode', () => {
+    component.mode = 'view';
+    component.template = {
+      metaEntityName: 'ActivityTemplateProtocol',
+      binding: 'activity_template_protocols',
+      type: TemplateType.orderedTable,
+      templateHeading: '',
+      cells: [],
+      locations: {},
+      styles: '',
+      orderByName: 'sort_index',
+      orderByDir: 'ASC',
+      noItemsHtml: '',
+      navigation: TemplateNavigationType.Enabled,
+      route: '/data/Protocol/view/${protocol_id}',
+    };
+    component.relationshipProperty = 'activity_template_protocols';
+    component.formGroup = new UntypedFormGroup({
+      activity_template_protocols: new UntypedFormArray([
+        new UntypedFormGroup({
+          id: new UntypedFormControl('link-1'),
+          protocol_id: new UntypedFormControl('proto-1'),
+        }),
+      ]),
+    });
+
+    expect(component.getStyleClasses()).toContain('row-navigation');
+    component.onRowClicked(0);
+
+    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/data/Protocol/view/proto-1');
+  });
+
+  it('should not navigate on row click in edit mode', () => {
+    component.mode = 'edit';
+    component.template = {
+      metaEntityName: 'ActivityTemplateProtocol',
+      binding: 'activity_template_protocols',
+      type: TemplateType.orderedTable,
+      templateHeading: '',
+      cells: [],
+      locations: {},
+      styles: '',
+      orderByName: 'sort_index',
+      orderByDir: 'ASC',
+      noItemsHtml: '',
+      navigation: TemplateNavigationType.Enabled,
+      route: '/data/Protocol/view/${protocol_id}',
+    };
+    component.relationshipProperty = 'activity_template_protocols';
+    component.formGroup = new UntypedFormGroup({
+      activity_template_protocols: new UntypedFormArray([
+        new UntypedFormGroup({
+          id: new UntypedFormControl('link-1'),
+          protocol_id: new UntypedFormControl('proto-1'),
+        }),
+      ]),
+    });
+
+    expect(component.getStyleClasses()).toBe('');
+    component.onRowClicked(0);
+
+    expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
   });
 });
