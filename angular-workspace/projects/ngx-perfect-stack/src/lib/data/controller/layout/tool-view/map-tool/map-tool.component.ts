@@ -2779,30 +2779,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     const attrs = { targetKind: 'event' };
 
     if (esriGeom.type === 'point') {
-      const pt = esriGeom as Point;
-      const circle = new Graphic({
-        geometry: pt,
-        symbol: new SimpleMarkerSymbol({
-          style: 'circle',
-          color,
-          size: 20,
-          outline: { color: '#ffffff', width: 2 },
-        }),
-        attributes: attrs,
-      });
-      const text = new Graphic({
-        geometry: pt,
-        symbol: new TextSymbol({
-          text: 'E',
-          color: '#ffffff',
-          font: { family: 'sans-serif', size: 10, weight: 'bold' },
-          verticalAlignment: 'middle',
-          horizontalAlignment: 'center',
-        }),
-        attributes: attrs,
-      });
-      this.eventGraphicsLayer.addMany([circle, text]);
-      extentCollector.push(circle);
+      this.addPrimaryDotGraphic(esriGeom as Point, isHighlighted, false, extentCollector);
     } else if (esriGeom.type === 'multipoint') {
       const mpGraphic = new Graphic({
         geometry: esriGeom,
@@ -2877,34 +2854,78 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
     isHighlighted: boolean,
     extentCollector: Graphic[],
   ): void {
+    this.addPrimaryDotGraphic(cpPt, isHighlighted, true, extentCollector);
+  }
+
+  private getPrimaryDotSymbol(): string {
+    return (this.mapTool?.dotSymbol ?? '').trim();
+  }
+
+  private buildPrimaryDotPillSymbol(
+    label: string,
+    fillColor: string,
+    isCenterpoint: boolean,
+  ): PictureMarkerSymbol {
+    const heightPx = isCenterpoint ? 18 : 22;
+    const widthPx = Math.max(heightPx, Math.ceil(label.length * (isCenterpoint ? 7 : 7.8) + 12));
+    const rx = (heightPx - 3) / 2;
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${widthPx} ${heightPx}">` +
+      `<rect x="1.5" y="1.5" width="${widthPx - 3}" height="${heightPx - 3}" rx="${rx}" ry="${rx}" fill="${fillColor}" stroke="#ffffff" stroke-width="2"/>` +
+      `</svg>`;
+    return new PictureMarkerSymbol({
+      url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+      width: `${widthPx}px`,
+      height: `${heightPx}px`,
+    });
+  }
+
+  private addPrimaryDotGraphic(
+    pt: Point,
+    isHighlighted: boolean,
+    isCenterpoint: boolean,
+    extentCollector: Graphic[],
+  ): void {
     if (!this.eventGraphicsLayer) {
       return;
     }
+    const label = this.getPrimaryDotSymbol();
     const color = isHighlighted ? '#ff2dc0' : '#0d9488';
     const attrs = { targetKind: 'event' };
-    const circle = new Graphic({
-      geometry: cpPt,
-      symbol: new SimpleMarkerSymbol({
-        style: 'circle',
-        color,
-        size: 16,
-        outline: { color: '#ffffff', width: 2 },
-      }),
+    const markerSymbol =
+      label.length <= 1
+        ? new SimpleMarkerSymbol({
+            style: 'circle',
+            color,
+            size: isCenterpoint ? 16 : 20,
+            outline: { color: '#ffffff', width: 2 },
+          })
+        : this.buildPrimaryDotPillSymbol(label, color, isCenterpoint);
+
+    const markerGraphic = new Graphic({
+      geometry: pt,
+      symbol: markerSymbol,
       attributes: attrs,
     });
-    const text = new Graphic({
-      geometry: cpPt,
-      symbol: new TextSymbol({
-        text: 'E',
-        color: '#ffffff',
-        font: { family: 'sans-serif', size: 9, weight: 'bold' },
-        verticalAlignment: 'middle',
-        horizontalAlignment: 'center',
-      }),
-      attributes: attrs,
-    });
-    this.eventGraphicsLayer.addMany([circle, text]);
-    extentCollector.push(circle);
+
+    if (label.length > 0) {
+      const textGraphic = new Graphic({
+        geometry: pt,
+        symbol: new TextSymbol({
+          text: label,
+          color: '#ffffff',
+          font: { family: 'sans-serif', size: isCenterpoint ? 9 : 10, weight: 'bold' },
+          verticalAlignment: 'middle',
+          horizontalAlignment: 'center',
+        }),
+        attributes: attrs,
+      });
+      this.eventGraphicsLayer.addMany([markerGraphic, textGraphic]);
+    } else {
+      this.eventGraphicsLayer.add(markerGraphic);
+    }
+
+    extentCollector.push(markerGraphic);
   }
 
   private getCoordinateBucketKey(pt: Point): string {

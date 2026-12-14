@@ -146,6 +146,7 @@ export const MapPropertyList = [
   { name: 'easting', type: PropertyType.string},
   { name: 'northing', type: PropertyType.string},
   { name: 'placeBinding', type: PropertyType.string},
+  { name: 'dotSymbol', type: PropertyType.string},
 ];
 
 export const PageTitlePropertyList = [

@@ -107,7 +107,8 @@ export class ToolPaletteComponent implements OnInit {
     modes: '',
     geometry: "geometry",
     easting: 'easting',
-    northing: 'northing'
+    northing: 'northing',
+    dotSymbol: ''
   }
 
   static readonly pageTitlePrototype: PageTitleTool = {

@@ -192,6 +192,7 @@ export class MapTool extends Tool {
   easting: string;
   northing: string;
   placeBinding?: string;
+  dotSymbol?: string;
   referenceLayers?: MapReferenceLayer[];
   height?: string;
   binding?: string;
