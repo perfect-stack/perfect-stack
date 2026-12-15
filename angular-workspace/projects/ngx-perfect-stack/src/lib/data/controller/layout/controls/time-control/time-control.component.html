@@ -5,6 +5,7 @@
   [readonly]="disabled"
   (change)="onTimeChanged($event)"
   [ngModel]="timeModel"
+  [ngModelOptions]="{standalone: true}"
   [ngClass]="{'ng-invalid': hasErrors(), 'ng-touched': touched}"
   type="time">
 

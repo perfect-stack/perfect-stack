@@ -74,6 +74,9 @@ export const WORLD_IMAGERY_MAP_SERVICE_URL =
 export const OCCURRENCE_SPIDERFY_LIMIT = 10;
 export const CLUSTER_PILL_COLOR = '#4f46e5';
 export const CLUSTER_PILL_ACTIVE_COLOR = '#ff2dc0';
+export const DRAW_DOUBLE_CLICK_DELAY_MS = 650;
+export const DRAW_DOUBLE_TOUCH_DELAY_MS = 700;
+export const DRAW_DOUBLE_CLICK_DISTANCE_PX = 14;
 
 export interface ClusterPopoverItem {
   index: number;
@@ -227,6 +230,9 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
   private attributionHandle?: ResourceHandle;
   private expandTopLayerHandle?: ResourceHandle;
   private expandExpandedHandle?: ResourceHandle;
+  private immediateClickDrawHandle?: ResourceHandle;
+  private lastDrawClick: { x: number; y: number; time: number } | null = null;
+  private hasConfiguredImmediateDoubleClick = false;
   isLayerMenuOpen = false;
   private globalClickListener?: (event: MouseEvent) => void;
   private destroy$ = new Subject<void>();
@@ -590,6 +596,12 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
       this.viewStationaryHandle.remove();
       this.viewStationaryHandle = undefined;
     }
+    if (this.immediateClickDrawHandle) {
+      this.immediateClickDrawHandle.remove();
+      this.immediateClickDrawHandle = undefined;
+    }
+    this.lastDrawClick = null;
+    this.hasConfiguredImmediateDoubleClick = false;
     if (this.sketch) {
       this.sketch.destroy();
       this.sketch = undefined;
@@ -1427,6 +1439,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
 
     this.mapView.when(() => {
       this.ngZone.run(() => {
+        this.configureDrawDoubleClickTiming();
         this.updateMapLocation(initialLoad, !preservedCamera);
         if (this.ctx && this.ctx.mode === 'edit') {
           this.initSketch();
@@ -1538,6 +1551,35 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
 
     this.mapView.ui.add(this.sketch, 'top-right');
 
+    this.immediateClickDrawHandle?.remove();
+    this.immediateClickDrawHandle = this.mapView.on('immediate-click', (event: any) => {
+      if (this.hasConfiguredImmediateDoubleClick || !this.sketch) {
+        return;
+      }
+      const tool = this.sketch.activeTool;
+      if (tool !== 'polyline' && tool !== 'polygon') {
+        this.lastDrawClick = null;
+        return;
+      }
+      const now = Date.now();
+      const x = typeof event?.x === 'number' ? event.x : 0;
+      const y = typeof event?.y === 'number' ? event.y : 0;
+      const prev = this.lastDrawClick;
+      if (
+        prev &&
+        now - prev.time <= DRAW_DOUBLE_CLICK_DELAY_MS &&
+        Math.abs(x - prev.x) + Math.abs(y - prev.y) <= DRAW_DOUBLE_CLICK_DISTANCE_PX
+      ) {
+        this.lastDrawClick = null;
+        event.stopPropagation?.();
+        this.ngZone.run(() => {
+          this.sketch?.complete();
+        });
+        return;
+      }
+      this.lastDrawClick = { x, y, time: now };
+    });
+
     this.sketch.on('create', (event: any) => {
       this.ngZone.run(() => {
         if (this.isSwitchingSketch) {
@@ -1554,6 +1596,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
         }
 
         if (event.state === 'complete' && event.graphic) {
+          this.lastDrawClick = null;
           const target = this.ensureActiveTarget();
           const others =
             this.activeEditLayer?.graphics.filter((g) => g !== event.graphic).toArray() || [];
@@ -1582,6 +1625,7 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
         }
 
         if (event.state === 'cancel') {
+          this.lastDrawClick = null;
           if (this.mapCoordinator?.editPhase() === 'drawing') {
             this.mapCoordinator?.setPhase('updating');
           }
@@ -1619,6 +1663,35 @@ export class MapToolComponent implements OnInit, AfterViewInit, OnDestroy, DoChe
         }
       });
     });
+  }
+
+  /**
+   * ArcGIS defaults ImmediateDoubleClick to 250ms, which is faster than a typical
+   * desktop double-click. Widening only the immediate-double-click recognizer keeps
+   * single-click responsiveness unchanged while making line/polygon completion reliable.
+   */
+  private configureDrawDoubleClickTiming(): void {
+    const handlers = (this.mapView as any)?.inputManager?._inputManager?._handlers;
+    if (!Array.isArray(handlers)) {
+      return;
+    }
+    let configured = false;
+    for (const entry of handlers) {
+      const handler = entry?.handler;
+      const outgoing = handler?.outgoingEventTypes;
+      if (
+        Array.isArray(outgoing) &&
+        outgoing.includes('immediate-double-click') &&
+        handler?._parameters &&
+        typeof handler._parameters === 'object'
+      ) {
+        handler._parameters.maximumDoubleClickDelay = DRAW_DOUBLE_CLICK_DELAY_MS;
+        handler._parameters.maximumDoubleTouchDelay = DRAW_DOUBLE_TOUCH_DELAY_MS;
+        handler._parameters.maximumDoubleClickDistance = DRAW_DOUBLE_CLICK_DISTANCE_PX;
+        configured = true;
+      }
+    }
+    this.hasConfiguredImmediateDoubleClick = configured;
   }
 
   private ensureActiveTarget(): MapEditTarget | null {

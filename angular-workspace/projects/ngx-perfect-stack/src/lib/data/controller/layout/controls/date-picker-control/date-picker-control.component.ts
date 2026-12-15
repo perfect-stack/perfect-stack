@@ -1,4 +1,4 @@
-import {Component, Inject, Input, OnDestroy, OnInit, ViewEncapsulation} from '@angular/core';
+import {ChangeDetectorRef, Component, Inject, Input, OnDestroy, OnInit, ViewEncapsulation} from '@angular/core';
 import {ControlValueAccessor, NgControl} from '@angular/forms';
 import {NgbDate, NgbInputDatepicker} from '@ng-bootstrap/ng-bootstrap';
 import {NgxPerfectStackConfig, STACK_CONFIG} from '../../../../../ngx-perfect-stack-config';
@@ -56,6 +56,7 @@ export class DatePickerControlComponent implements OnInit, OnDestroy, ControlVal
   constructor(@Inject(STACK_CONFIG)
               protected readonly stackConfig: NgxPerfectStackConfig,
               protected readonly timeService: TimeService,
+              protected readonly cdr: ChangeDetectorRef,
               public ngControl: NgControl) {
     ngControl.valueAccessor = this;
   }
@@ -111,22 +112,24 @@ export class DatePickerControlComponent implements OnInit, OnDestroy, ControlVal
   writeValue(value: any): void {
     console.log(`@@@-D ${this.attribute?.name} writeValue() "${value}"`)
     this.internalFormModel = value;
+    this.dateModel = this.resolveDateModel(value);
+    this.cdr.markForCheck();
+  }
 
+  private resolveDateModel(value: any): string | null {
     const nzZone = ZoneId.of('Pacific/Auckland');
     const controlFormat = DateTimeFormatter.ofPattern('yyyy-MM-dd');
 
     if (value instanceof Date) {
-      this.dateModel = Number.isNaN(value.getTime())
+      return Number.isNaN(value.getTime())
         ? null
         : controlFormat.format(Instant.ofEpochMilli(value.getTime()).atZone(nzZone));
-      return;
     }
 
     if (typeof value === 'string') {
       const trimmed = value.trim();
       if (!trimmed) {
-        this.dateModel = null;
-        return;
+        return null;
       }
       if (trimmed.length > 10) {
         try {
@@ -137,20 +140,18 @@ export class DatePickerControlComponent implements OnInit, OnDestroy, ControlVal
             iso = iso.replace(/([T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([+-]\d{2})$/, '$1$2:00');
           }
           const zonedDateTime = ZonedDateTime.parse(iso).withZoneSameInstant(nzZone);
-          this.dateModel = controlFormat.format(zonedDateTime);
-          console.log(`dateModel = ${this.dateModel}`);
+          const formatted = controlFormat.format(zonedDateTime);
+          console.log(`dateModel = ${formatted}`);
+          return formatted;
         }
         catch (e) {
-          this.dateModel = null;
+          return null;
         }
       }
-      else {
-        this.dateModel = trimmed;
-      }
+      return trimmed;
     }
-    else {
-      this.dateModel = null;
-    }
+
+    return null;
   }
 
   onChange: any = () => {}

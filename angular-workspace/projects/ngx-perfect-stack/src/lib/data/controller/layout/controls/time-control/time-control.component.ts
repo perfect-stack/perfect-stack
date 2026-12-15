@@ -1,4 +1,4 @@
-import {Component, Inject, Input, OnDestroy, OnInit} from '@angular/core';
+import {ChangeDetectorRef, Component, Inject, Input, OnDestroy, OnInit} from '@angular/core';
 import {ControlValueAccessor, NgControl, UntypedFormGroup} from '@angular/forms';
 import {
   DateTimeFormatter, Duration,
@@ -59,6 +59,7 @@ export class TimeControlComponent implements OnInit, OnDestroy, ControlValueAcce
   constructor(@Inject(STACK_CONFIG)
               protected readonly stackConfig: NgxPerfectStackConfig,
               protected readonly timeService: TimeService,
+              protected readonly cdr: ChangeDetectorRef,
               public ngControl: NgControl) {
     ngControl.valueAccessor = this;
   }
@@ -168,6 +169,7 @@ export class TimeControlComponent implements OnInit, OnDestroy, ControlValueAcce
     else {
       this.timeModel = null;
     }
+    this.cdr.markForCheck();
   }
 
   onChange: any = () => {}
