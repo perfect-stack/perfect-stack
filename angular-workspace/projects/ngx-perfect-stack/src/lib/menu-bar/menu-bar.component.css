@@ -1,35 +1,62 @@
+.menu-bar-shell {
+  position: relative;
+}
 
 .menu-bar {
-  height: 100px;
-  line-height: 100px;
-  text-align: center;
+  position: relative;
+  z-index: 1046;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 100px;
+  padding: 0 16px;
+  line-height: normal;
   color: #ffffff;
   background-color: #2c2c2c;
 }
 
 .menu-heading {
-  margin-left: 32px;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  min-width: 0;
+  margin-left: 16px;
   margin-right: 24px;
+  color: unset;
+  text-decoration: unset;
 }
-
 
 .menu-heading-logo {
-
+  flex-shrink: 0;
+  display: block;
 }
 
+/* Keep the title on a single line inside the header so it never wraps below and becomes invisible on light backgrounds */
 .menu-heading-title {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
   font-size: 24px;
   font-weight: bold;
   text-transform: uppercase;
-  height: 48px;
-  padding-left: 32px;
-  margin-left: 16px;
+  white-space: nowrap;
+  line-height: 1.2;
   border-left: #ffffff solid thin;
 }
 
-.menu-heading {
-  color: unset;
-  text-decoration: unset;
+.menu-heading-title.has-logo {
+  padding-left: 32px;
+  margin-left: 16px;
+}
+
+.menu-items-desktop {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 2.5vw, 48px);
+  min-width: 0;
 }
 
 .dropdown-menu {
@@ -39,15 +66,219 @@
 .menu-title {
   color: unset;
   text-decoration: unset;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-block;
+  padding: 8px 4px;
 }
 
 .active-link {
-  padding-bottom: 8px;
+  padding-bottom: 6px;
   border-bottom: #ffffff thick solid;
 }
 
-
 .menu-profile {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
   padding-left: 16px;
   padding-right: 16px;
+}
+
+.menu-hamburger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.menu-hamburger-btn:hover,
+.menu-hamburger-btn:focus-visible {
+  background-color: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+
+.menu-mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(16, 24, 40, 0.45);
+  z-index: 1040;
+}
+
+.menu-mobile-drawer {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1045;
+  background-color: #2c2c2c;
+  color: #ffffff;
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+.mobile-accordion-group {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mobile-accordion-header,
+.mobile-accordion-link {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  line-height: 1.3;
+}
+
+.mobile-accordion-header:hover,
+.mobile-accordion-header:focus-visible,
+.mobile-accordion-link:hover,
+.mobile-accordion-link:focus-visible {
+  background-color: rgba(255, 255, 255, 0.08);
+  outline: none;
+}
+
+.mobile-accordion-chevron {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.mobile-accordion-header.expanded .mobile-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.mobile-accordion-body {
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.mobile-menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 20px 10px 32px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 15px;
+  text-decoration: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  line-height: 1.3;
+}
+
+.mobile-menu-item:hover,
+.mobile-menu-item:focus-visible {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  outline: none;
+}
+
+.mobile-menu-divider {
+  height: 1px;
+  margin: 0 20px 0 32px;
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.mobile-active-link {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-left: 3px solid #ffffff;
+  color: #ffffff;
+}
+
+.mobile-menu-footer {
+  padding: 14px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+:host ::ng-deep .mobile-menu-footer .container {
+  padding-left: 0;
+  padding-right: 0;
+  margin: 0;
+  max-width: none;
+}
+
+:host ::ng-deep .mobile-menu-footer .row {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+:host ::ng-deep .mobile-menu-footer .col {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+:host ::ng-deep .mobile-menu-footer .btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+@media (max-width: 991.98px) {
+  .menu-bar {
+    min-height: 64px;
+    padding: 8px 12px;
+  }
+
+  .menu-heading {
+    flex: 1 1 auto;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-left: 0;
+    margin-right: 12px;
+  }
+
+  .menu-heading-logo {
+    width: auto;
+    max-width: 112px;
+    max-height: 36px;
+    object-fit: contain;
+  }
+
+  .menu-heading-title {
+    min-height: 28px;
+    font-size: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .menu-heading-title.has-logo {
+    padding-left: 12px;
+    margin-left: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .menu-heading-logo {
+    max-width: 96px;
+    max-height: 32px;
+  }
+
+  .menu-heading-title {
+    font-size: 16px;
+  }
+
+  .menu-heading-title.has-logo {
+    padding-left: 10px;
+    margin-left: 8px;
+  }
 }

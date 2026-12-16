@@ -1,69 +1,160 @@
-<!-- Loading bard goes above the menu -->
+<!-- Loading bar goes above the menu -->
 <ngx-loading-bar [color]="'#32d583'" [height]="'3px'" [includeSpinner]="false"></ngx-loading-bar>
 
 <!-- Environment banner goes above the menu -->
 <lib-environment-banner></lib-environment-banner>
 
-<!-- This is the main menu bar the application -->
-<div class="menu-bar d-flex justify-content-between" [ngStyle]="{'background-color': menuBarBackgroundColor}" id="ngxMenuBar" [attr.data-testid]="'menu-bar'">
-  <div class="menu-heading">
-    @if (applicationLogo) {
-      <img class="menu-heading-logo" [src]="applicationLogo" [width]="applicationLogoWidth" id="logoImage" [attr.data-testid]="'app-logo'">
-    }
-    <span class="menu-heading-title"
-      id="applicationTitle"
-      [attr.data-testid]="'app-title'"
-       [ngStyle]="{
+<!-- This is the main menu bar of the application -->
+<div class="menu-bar-shell">
+  <div class="menu-bar" [ngStyle]="{'background-color': menuBarBackgroundColor}" id="ngxMenuBar" [attr.data-testid]="'menu-bar'">
+    <div class="menu-heading">
+      @if (applicationLogo) {
+        <img class="menu-heading-logo" [src]="applicationLogo" [width]="applicationLogoWidth" id="logoImage" [attr.data-testid]="'app-logo'" alt="Application Logo">
+      }
+      <span class="menu-heading-title"
+        [class.has-logo]="!!applicationLogo"
+        id="applicationTitle"
+        [attr.data-testid]="'app-title'"
+        [ngStyle]="{
           'font-family': applicationTitleFont,
           'border-left': menuBarDividerColor
-       }">{{applicationTitle}}</span>
-  </div>
+        }">{{applicationTitle}}</span>
+    </div>
 
-  <div class="d-flex justify-content-between w-50">
-    @for (nextMenu of (metaMenuService.menu ? metaMenuService.menu.menuList : []); track nextMenu.label) {
-      @let visibleItems = getVisibleMenuItems(nextMenu);
-      <div class="" ngbDropdown>
-        @if (menuEnabled[nextMenu.label] && visibleItems.length > 0) {
-          @if (visibleItems.length > 1) {
-            <a class="menu-title" tabindex="0" ngbDropdownToggle id="{{nextMenu.label}}Menu" [attr.data-testid]="'menu-' + nextMenu.label" role="button">
-              {{nextMenu.label}}
-            </a>
-            <div class="dropdown-menu" ngbDropdownMenu>
-              @for(menuItem of visibleItems; track $index) {
-                @if (isSeparator(menuItem)) {
-                  <div class="dropdown-divider"></div>
-                } @else {
-                  <a ngbDropdownItem
-                    [routerLink]="isInternalRoute(menuItem) ? menuItem.route : null"
-                    [href]="menuItem.route"
-                    (click)="onMenuItemClick(menuItem, $event)"
-                    id="{{menuItem.label}}MenuItem"
-                    [attr.data-testid]="'menu-item-' + menuItem.label">
-                    {{menuItem.label}}
-                  </a>
-                }
+    @if (!isMobileView) {
+      <div class="menu-items-desktop">
+        @for (nextMenu of (metaMenuService.menu ? metaMenuService.menu.menuList : []); track nextMenu.label) {
+          @let visibleItems = getVisibleMenuItems(nextMenu);
+          @if (menuEnabled[nextMenu.label] && visibleItems.length > 0) {
+            <div ngbDropdown>
+              @if (visibleItems.length > 1) {
+                <a class="menu-title" tabindex="0" ngbDropdownToggle id="{{nextMenu.label}}Menu" [attr.data-testid]="'menu-' + nextMenu.label" role="button">
+                  {{nextMenu.label}}
+                </a>
+                <div class="dropdown-menu" ngbDropdownMenu>
+                  @for (menuItem of visibleItems; track $index) {
+                    @if (isSeparator(menuItem)) {
+                      <div class="dropdown-divider"></div>
+                    } @else {
+                      <a ngbDropdownItem
+                        [routerLink]="isInternalRoute(menuItem) ? menuItem.route : null"
+                        [href]="menuItem.route"
+                        (click)="onMenuItemClick(menuItem, $event)"
+                        id="{{menuItem.label}}MenuItem"
+                        [attr.data-testid]="'menu-item-' + menuItem.label">
+                        {{menuItem.label}}
+                      </a>
+                    }
+                  }
+                </div>
+              }
+              @if (visibleItems.length === 1) {
+                <a class="menu-title"
+                  routerLinkActive="active-link"
+                  id="{{nextMenu.label}}Menu"
+                  [attr.data-testid]="'menu-' + nextMenu.label"
+                  [routerLink]="isInternalRoute(visibleItems[0]) ? visibleItems[0].route : null"
+                  [href]="visibleItems[0].route"
+                  (click)="onMenuItemClick(visibleItems[0], $event)">
+                  {{visibleItems[0].label}}
+                </a>
               }
             </div>
           }
-          @if (visibleItems.length === 1) {
-            <a class="menu-title"
-              routerLinkActive="active-link"
-              id="{{nextMenu.label}}Menu"
-              [attr.data-testid]="'menu-' + nextMenu.label"
-              [routerLink]="isInternalRoute(visibleItems[0]) ? visibleItems[0].route : null"
-              [href]="visibleItems[0].route"
-              (click)="onMenuItemClick(visibleItems[0], $event)">
-              {{visibleItems[0].label}}
-            </a>
-          }
         }
       </div>
+
+      @if (showDefaultLoginButton()) {
+        <div class="menu-profile" [ngStyle]="{'border-left': menuBarDividerColor}">
+          <lib-login-button></lib-login-button>
+        </div>
+      }
+    } @else {
+      <button type="button"
+        class="menu-hamburger-btn"
+        id="mobileMenuToggle"
+        [attr.data-testid]="'menu-hamburger-toggle'"
+        [attr.aria-expanded]="isMobileMenuOpen"
+        aria-controls="mobileNavDrawer"
+        aria-label="Toggle navigation menu"
+        (click)="toggleMobileMenu()">
+        @if (isMobileMenuOpen) {
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/>
+          </svg>
+        } @else {
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/>
+          </svg>
+        }
+      </button>
     }
   </div>
 
-  @if (showDefaultLoginButton()) {
-    <div class="menu-profile" [ngStyle]="{'border-left': menuBarDividerColor}" >
-      <lib-login-button></lib-login-button>
-    </div>
+  @if (isMobileView && isMobileMenuOpen) {
+    <div class="menu-mobile-backdrop" (click)="closeMobileMenu()" [attr.data-testid]="'mobile-menu-backdrop'"></div>
+    <nav class="menu-mobile-drawer"
+      id="mobileNavDrawer"
+      aria-label="Mobile navigation"
+      [attr.data-testid]="'mobile-menu-drawer'"
+      [ngStyle]="{'background-color': menuBarBackgroundColor}">
+      @for (nextMenu of (metaMenuService.menu ? metaMenuService.menu.menuList : []); track nextMenu.label) {
+        @let visibleItems = getVisibleMenuItems(nextMenu);
+        @if (menuEnabled[nextMenu.label] && visibleItems.length > 0) {
+          <div class="mobile-accordion-group">
+            @if (visibleItems.length > 1) {
+              <button type="button"
+                class="mobile-accordion-header"
+                [class.expanded]="isMenuExpanded(nextMenu.label)"
+                id="{{nextMenu.label}}Menu"
+                [attr.data-testid]="'menu-' + nextMenu.label"
+                [attr.aria-expanded]="isMenuExpanded(nextMenu.label)"
+                (click)="toggleAccordionMenu(nextMenu.label)">
+                <span>{{nextMenu.label}}</span>
+                <svg class="mobile-accordion-chevron" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/>
+                </svg>
+              </button>
+
+              <div [ngbCollapse]="!isMenuExpanded(nextMenu.label)" class="mobile-accordion-body">
+                @for (menuItem of visibleItems; track $index) {
+                  @if (isSeparator(menuItem)) {
+                    <div class="mobile-menu-divider"></div>
+                  } @else {
+                    <a class="mobile-menu-item"
+                      routerLinkActive="mobile-active-link"
+                      [routerLink]="isInternalRoute(menuItem) ? menuItem.route : null"
+                      [href]="menuItem.route"
+                      (click)="onMenuItemClick(menuItem, $event)"
+                      id="{{menuItem.label}}MenuItem"
+                      [attr.data-testid]="'menu-item-' + menuItem.label">
+                      {{menuItem.label}}
+                    </a>
+                  }
+                }
+              </div>
+            }
+
+            @if (visibleItems.length === 1) {
+              <a class="mobile-accordion-link"
+                routerLinkActive="mobile-active-link"
+                id="{{nextMenu.label}}Menu"
+                [attr.data-testid]="'menu-' + nextMenu.label"
+                [routerLink]="isInternalRoute(visibleItems[0]) ? visibleItems[0].route : null"
+                [href]="visibleItems[0].route"
+                (click)="onMenuItemClick(visibleItems[0], $event)">
+                <span>{{visibleItems[0].label}}</span>
+              </a>
+            }
+          </div>
+        }
+      }
+
+      @if (showDefaultLoginButton()) {
+        <div class="mobile-menu-footer">
+          <lib-login-button></lib-login-button>
+        </div>
+      }
+    </nav>
   }
 </div>

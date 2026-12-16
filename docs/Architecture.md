@@ -95,7 +95,8 @@ Located at [`angular-workspace/projects/ngx-perfect-stack/src/lib`](file:///User
 - **[`meta/`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib/meta)**:
   - TypeScript types and models for entities, pages, menus, roles, and schema versions.
 - **[`menu-bar/`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib/menu-bar)** & **[`authentication/`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib/authentication)**:
-  - Dynamic navigation menu bar and JWT authentication guards/interceptors.
+  - `MenuBarComponent`: Responsive navigation header using a non-wrapping Flexbox brand block (`.menu-heading`) and viewport-width detection (`(max-width: 991.98px)` via `matchMedia`). Renders horizontal `ngbDropdown` menus + `lib-login-button` on desktop (`>= 992px`), and flips to a mobile hamburger toggle + single-open accordion drawer (`ngbCollapse`, auto-closing on navigation/backdrop/Escape, with `lib-login-button` in the drawer footer) on narrow screens (`< 992px`).
+  - JWT authentication guards/interceptors.
 - **[`showcase/`](file:///Users/richardperfect/dev/perfect-consulting/perfect-stack/angular-workspace/projects/ngx-perfect-stack/src/lib/showcase)**:
   - Built-in Component Showcase (`/showcase` & `/showcase/:componentId`) providing an interactive workbench, visual gallery, schema documentation, and embedded Cucumber BDD specifications for UI controls.
 
